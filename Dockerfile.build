@@ -192,6 +192,25 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 ENTRYPOINT ["/usr/local/bin/stalwart"]
 CMD ["--config", "/etc/stalwart/config.json"]
 
+# Read-only migration diagnostics use the same audited community registry crate.
+# The extra example enters through a separate context, preserving server layers.
+FROM builder AS community-check-builder
+COPY --from=checksrc /main.rs /app/crates/registry/examples/community_store_check.rs
+RUN --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    source /env-cargo && \
+    cargo zigbuild --release --target ${BUILD_TARGET} -p registry --example community_store_check && \
+    sccache --stop-server && \
+    cp /app/target/${TARGET}/release/examples/community_store_check /app/artifact/community_store_check
+
+FROM gnu AS community-check
+COPY --from=community-check-builder --chmod=0755 /app/artifact/community_store_check /usr/local/bin/community-store-check
+HEALTHCHECK NONE
+ENTRYPOINT ["/usr/local/bin/community-store-check"]
+CMD ["--help"]
+
 # *****************
 # Runtime image for musl targets
 # *****************

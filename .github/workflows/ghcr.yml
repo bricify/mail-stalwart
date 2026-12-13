@@ -96,6 +96,7 @@ jobs:
           image="ghcr.io/${REPOSITORY,,}"
           echo "name=$image" >> "$GITHUB_OUTPUT"
           echo "revision=$image:sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          echo "checker=$image:store-check-sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
         with:
@@ -182,13 +183,44 @@ jobs:
           docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip && test -s /usr/share/licenses/stalwart/AGPL-3.0-only.txt && test -s /usr/share/licenses/stalwart/SOURCE.txt && test -d /usr/share/licenses/stalwart/dependencies'
           test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = stalwart
 
+      - name: Build read-only community store checker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.build
+          target: community-check
+          build-args: TARGET=x86_64-unknown-linux-gnu
+          secret-envs: |
+            ACTIONS_RESULTS_URL=ACTIONS_RESULTS_URL
+            ACTIONS_RUNTIME_TOKEN=ACTIONS_RUNTIME_TOKEN
+          build-contexts: |
+            webui=./.bricify-webui-dist
+            licenses=./.bricify-licenses
+            checksrc=./tools/store-check
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.image.outputs.checker }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu
+          cache-to: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu,mode=max,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true,image-manifest=false
+
+      - name: Verify read-only checker
+        env:
+          CHECKER: ${{ steps.image.outputs.checker }}
+        run: docker run --rm "$CHECKER" --self-test
+
       - name: Publish verified image
         env:
           IMAGE: ${{ steps.image.outputs.name }}
           REVISION: ${{ steps.image.outputs.revision }}
+          CHECKER: ${{ steps.image.outputs.checker }}
         run: |
           docker push "$REVISION"
           docker push "$IMAGE:main"
+          docker push "$CHECKER"
           {
             echo '### Published image'
             echo "\`$REVISION\`"
