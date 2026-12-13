@@ -25,3 +25,5 @@ The first build after this migration warms a new cache and cannot reuse the old 
 The production deployment remains pinned to its previously verified image until explicitly updated.
 
 The release gate rejects SEL-only server/WebUI source and enterprise Cargo feature definitions before compilation. The bundled WebUI also audits the modules entering its production bundle. See COMMUNITY.md for the branch and license policy.
+
+Runtime images include application and dependency license notices at `/usr/share/licenses/stalwart`. Local Docker builds must also pass `--build-context licenses=/path/to/AGPL-and-open-source-notices`, excluding SEL text. The GHCR workflow prepares this context automatically.

@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: ${{ inputs.webui_ref || '28a3d2704376ddf71f0dd3ecd1d027440640f11d' }}
+          ref: ${{ inputs.webui_ref || '497bc39e2ae3609f884ce37d3d821f5ce0701104' }}
           path: .bricify-webui
 
       - name: Audit community WebUI source
@@ -62,6 +62,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/.bricify-webui-dist"
           cd dist
           zip -qr "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip" .
+          unzip -tq "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip"
+          unzip -Z1 "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip" > "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq LICENSE.txt "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq THIRD_PARTY_LICENSES.txt "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq SOURCE.txt "$RUNNER_TEMP/webui-files.txt"
 
       - name: Upload WebUI bundle
         uses: actions/upload-artifact@v4
@@ -132,6 +137,15 @@ jobs:
       - name: Expose runtime for sccache
         uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3
 
+      - name: Prepare distribution license notices
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          mkdir -p .bricify-licenses
+          cp LICENSES/AGPL-3.0-only.txt LICENSES/Apache-2.0.txt LICENSES/MIT.txt LICENSES/Unlicense.txt .bricify-licenses/
+          cp COMMUNITY.md .bricify-licenses/NOTICE.md
+          printf 'Corresponding source: https://github.com/bricify/mail-stalwart/tree/%s\n' "$REVISION" > .bricify-licenses/SOURCE.txt
+
       - name: Build from source
         uses: docker/build-push-action@v6
         with:
@@ -142,7 +156,9 @@ jobs:
           secret-envs: |
             ACTIONS_RESULTS_URL=ACTIONS_RESULTS_URL
             ACTIONS_RUNTIME_TOKEN=ACTIONS_RUNTIME_TOKEN
-          build-contexts: webui=./.bricify-webui-dist
+          build-contexts: |
+            webui=./.bricify-webui-dist
+            licenses=./.bricify-licenses
           platforms: linux/amd64
           load: true
           tags: |
@@ -161,7 +177,7 @@ jobs:
         run: |
           docker run --rm "$IMAGE" --version
           docker run --rm "$IMAGE" --help
-          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip'
+          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip && test -s /usr/share/licenses/stalwart/AGPL-3.0-only.txt && test -s /usr/share/licenses/stalwart/SOURCE.txt && test -d /usr/share/licenses/stalwart/dependencies'
           test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = stalwart
 
       - name: Publish verified image
