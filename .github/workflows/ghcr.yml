@@ -32,7 +32,7 @@ jobs:
       - name: Checkout Bricify WebUI
         uses: actions/checkout@v4
         with:
-          repository: bricify/webui
+          repository: bricify/mail-stalwart-webui
           ref: ${{ inputs.webui_ref || '34732729ce9fa47df2cba6dad336bed95149049d' }}
           path: .bricify-webui
 

@@ -1,6 +1,6 @@
 # Bricify build
 
-The `Build GHCR image` workflow compiles Stalwart for Linux amd64, verifies the pinned `bricify/webui` source, and bundles its build at `/opt/stalwart/webui.zip`. Images are published as `ghcr.io/bricify/stalwart:main` and `ghcr.io/bricify/stalwart:sha-<12-character-commit>` after smoke checks pass.
+The `Build GHCR image` workflow compiles Stalwart for Linux amd64, verifies the pinned `bricify/mail-stalwart-webui` source, and bundles its build at `/opt/stalwart/webui.zip`. Images are published as `ghcr.io/bricify/mail-stalwart:main` and `ghcr.io/bricify/mail-stalwart:sha-<12-character-commit>` after smoke checks pass.
 
 For a new installation, the bundled WebUI is selected during bootstrap through `STALWART_WEBUI_RESOURCE_URL`.
 
