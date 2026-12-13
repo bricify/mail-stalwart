@@ -1,0 +1,60 @@
+name: Mail operations verification
+on:
+  push:
+    branches: [main, feature/mail-operations]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mail-operations-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_INCREMENTAL: "false"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_TEST_INCREMENTAL: "false"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Community source gates
+        run: |
+          python3 tools/check_community.py
+          python3 tools/test_community_gate.py
+          python3 tools/test_mail_health_watch.py
+      - uses: actions/checkout@v4
+        with:
+          repository: bricify/mail-stalwart-webui
+          ref: a3f0d91fb5e72f3b23d996d564f7ef439711e769
+          path: .bricify-webui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: .bricify-webui/package-lock.json
+      - name: WebUI gates, tests and bundle
+        working-directory: .bricify-webui
+        env:
+          BRICIFY_SERVER_REVISION: ${{ github.sha }}
+        run: |
+          python3 tools/test_community_gate.py
+          npm ci --no-audit --no-fund
+          npm test
+          npm run lint
+          npm run build
+          cd dist
+          zip -qr "$RUNNER_TEMP/mail-operations-webui.zip" .
+      - name: Community backend tests including disk reopen
+        run: cargo test -p common -p http@1.2.4 --features store/sqlite operations -- --include-ignored
+      - name: Build isolated HTTP validation binary
+        run: cargo build -p stalwart --no-default-features --features sqlite
+      - name: Real HTTP, authorization, branding and restart verification
+        run: python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui "$RUNNER_TEMP/mail-operations-webui.zip"
+      - name: Independent monitoring image
+        run: |
+          docker build -f Dockerfile.health-watch -t mail-health-watch:verify .
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges mail-health-watch:verify --help

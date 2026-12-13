@@ -5,6 +5,7 @@
  */
 
 use crate::api::accept_language;
+use common::operations_brand::OperationsBrandApi;
 use common::{
     Server,
     brand::{BrandScope, ResolvedBrand},
@@ -33,6 +34,26 @@ struct BrandingQuery<'x> {
 
 impl BrandingHandler for Server {
     async fn handle_branding_request(&self, req: &HttpRequest) -> trc::Result<HttpResponse> {
+        if let Some(field) = req.uri().path().strip_prefix("/branding/image/") {
+            if let Some((bytes, content_type)) = self.operations_brand_image(field).await? {
+                let etag = format!("\"{:016x}\"", xxh3_64(&bytes));
+                return Ok(if if_none_match(req, &etag) {
+                    HttpResponse::new(StatusCode::NOT_MODIFIED)
+                } else {
+                    HttpResponse::new(StatusCode::OK)
+                        .with_content_type(content_type)
+                        .with_binary_body(bytes)
+                }
+                .with_etag(etag)
+                .with_cache_control(BRANDING_CACHE_CONTROL)
+                .with_header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+                .with_header(
+                    header::CONTENT_SECURITY_POLICY,
+                    "default-src 'none'; sandbox",
+                ));
+            }
+            return Err(trc::ResourceEvent::NotFound.into_err());
+        }
         let query = BrandingQuery::parse(req);
         let lang = query
             .lang

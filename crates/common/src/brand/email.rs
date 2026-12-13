@@ -35,7 +35,15 @@ impl ResolvedBrand {
     pub async fn email<'x>(&'x self, lang: &'x str) -> EmailBrand<'x> {
         let texts = self.texts(lang);
 
-        let (palette, logo) = (DEFAULT_PALETTE, EmailLogo::BuiltIn);
+        let (palette, logo) = if let Some(config) = &self.operations_brand {
+            let image = config.image("logo").ok().flatten();
+            let logo = image.map_or(EmailLogo::Text, |(data, content_type)| {
+                EmailLogo::Wide(Resource::new(content_type, Bytes::from(data)))
+            });
+            (config.palette(), logo)
+        } else {
+            (DEFAULT_PALETTE, EmailLogo::BuiltIn)
+        };
 
         EmailBrand {
             texts,

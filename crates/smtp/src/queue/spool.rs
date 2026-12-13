@@ -678,6 +678,51 @@ impl MessageWrapper {
                 serialized,
             );
 
+        // Archive retention and acceptance history are part of this exact queue
+        // transaction. A failed operations write prevents SMTP acceptance.
+        let parsed = mail_parser::MessageParser::default().parse(message.as_ref());
+        let subject = parsed
+            .as_ref()
+            .and_then(|message| message.subject())
+            .unwrap_or_default()
+            .to_string();
+        let search_text = parsed
+            .as_ref()
+            .and_then(|message| message.body_text(0))
+            .map(|text| text.into_owned())
+            .unwrap_or_default();
+        let direction = match event {
+            trc::QueueEvent::AuthenticatedMessageQueued => "outbound",
+            trc::QueueEvent::MessageQueued => "inbound",
+            _ => "system",
+        };
+        if let Err(err) = server
+            .operations_archive_queue(
+                &mut batch,
+                self.queue_id,
+                session_id,
+                direction,
+                &self.message.received_from_ip.to_string(),
+                self.message.return_path.as_ref(),
+                self.message
+                    .recipients
+                    .iter()
+                    .map(|r| r.address.to_string())
+                    .collect(),
+                subject,
+                search_text,
+                &self.message.blob_hash,
+                blob_size as u64,
+            )
+            .await
+        {
+            trc::error!(
+                err.details("Cannot prepare durable mail archive and acceptance history")
+                    .span_id(session_id)
+            );
+            return QueueOutcome::Failed;
+        }
+
         if let Err(err) = server.store().write_batch(&mut batch).await {
             if err.matches(EventType::Limit(LimitEvent::Quota)) {
                 trc::event!(

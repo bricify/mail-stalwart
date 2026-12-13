@@ -37,6 +37,7 @@ use common::{
     network::{
         SessionData, SessionManager, SessionStream, forwarded::ClientIp, memory::MemoryClass,
     },
+    operations::OperationsApi,
 };
 use compact_str::{CompactString, ToCompactString};
 use dav::{DavMethod, request::DavRequestHandler};
@@ -219,6 +220,18 @@ impl ParseHttp for Server {
                             path.next().and_then(BlobId::from_base32),
                             path.next(),
                         ) {
+                            if access_token.has_permission(Permission::Impersonate)
+                                && blob_id.class.account_id() != access_token.account_id()
+                            {
+                                self.operations_audit(
+                                    access_token.account_id(),
+                                    &session.remote_ip.to_string(),
+                                    "mail.export",
+                                    &blob_id.to_string(),
+                                    "requested",
+                                )
+                                .await?;
+                            }
                             let etag = format!("\"{blob_id}\"");
                             let headers = req.headers();
                             let range = headers
@@ -750,7 +763,9 @@ impl ParseHttp for Server {
                     .await?;
 
                 match path.next() {
-                    None | Some("") => return self.handle_branding_request(&req).await,
+                    None | Some("") | Some("image") => {
+                        return self.handle_branding_request(&req).await;
+                    }
                     _ => (),
                 }
             }

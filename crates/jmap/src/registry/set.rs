@@ -45,6 +45,7 @@ use common::{
     cache::invalidate::CacheInvalidationBuilder,
     expr::if_block::BootstrapExprExt,
     manager::{app_client::validate_url_prefix, application::WebApplicationManager},
+    operations::OperationsApi,
 };
 use email::sieve::rules::SenderListKind;
 use http_proto::HttpSessionData;
@@ -773,7 +774,28 @@ impl RegistrySet for Server {
             update,
             destroy,
         };
-        match object_type {
+        // Persist an intent before any configuration write. Recording only IDs
+        // and counts prevents credential values from leaking through audit logs.
+        let audit_target = format!(
+            "{object_type:?}:account:{}",
+            request.account_id.document_id()
+        );
+        let audit_action = format!(
+            "registry.set:create={},update={},destroy={}",
+            set.create.len(),
+            set.update.len(),
+            set.destroy.len()
+        );
+        self.operations_audit(
+            access_token.account_id(),
+            &session.remote_ip.to_string(),
+            &audit_action,
+            &audit_target,
+            "attempt",
+        )
+        .await?;
+
+        let result = match object_type {
             ObjectType::AddressBook
             | ObjectType::Asn
             | ObjectType::Authentication
@@ -931,7 +953,30 @@ impl RegistrySet for Server {
                 set.fail_all_destroy("Telemetry objects cannot be deleted");
                 Ok(set.into_response())
             }
-        }
+        };
+        let outcome = match &result {
+            Ok(response) => format!(
+                "created={},updated={},destroyed={},failed={}",
+                response.created.len(),
+                response.updated.len(),
+                response.destroyed.len(),
+                response.not_created.len()
+                    + response.not_updated.len()
+                    + response.not_destroyed.len(),
+            ),
+            // Do not copy the error text: validation errors may contain a
+            // submitted credential or other private field value.
+            Err(_) => "failed".to_string(),
+        };
+        self.operations_audit(
+            access_token.account_id(),
+            &session.remote_ip.to_string(),
+            &audit_action,
+            &audit_target,
+            &outcome,
+        )
+        .await?;
+        result
     }
 }
 

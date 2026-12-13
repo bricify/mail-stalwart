@@ -38,6 +38,7 @@ RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
 COPY --from=webui /webui.zip /opt/stalwart/webui.zip
 COPY --from=licenses / /usr/share/licenses/stalwart/
 ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
+ENV STALWART_OPERATIONS_DISK_PATH=/var/lib/stalwart
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]

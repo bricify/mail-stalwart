@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+FROM python:3.14-alpine@sha256:fc403c2c50f4565c87acd31ec1c134cd3bbd7819a35f3018307515d7ed1f6c86
+RUN apk add --no-cache ca-certificates \
+    && mkdir -p /var/lib/mail-watch \
+    && chown 65532:65532 /var/lib/mail-watch
+COPY tools/mail_health_watch.py /opt/mail_health_watch.py
+USER 65532:65532
+WORKDIR /var/lib/mail-watch
+ENTRYPOINT ["python3", "-B", "/opt/mail_health_watch.py"]
+CMD ["--url", "https://mx.bricify.com/healthz/live", "--state", "/var/lib/mail-watch/state.json"]

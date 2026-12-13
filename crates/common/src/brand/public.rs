@@ -76,7 +76,7 @@ impl ResolvedBrand {
 
         let (logo, logo_dark, icon) = (None, None, None);
 
-        serde_json::to_string(&PublicBrand {
+        let base = PublicBrand {
             display_name,
             logo,
             logo_dark,
@@ -97,7 +97,17 @@ impl ResolvedBrand {
             cookie_notice,
             hide_powered_by,
             powered_by: (!hide_powered_by).then(|| locale_or_default(lang).brand_powered_by),
-        })
-        .unwrap_or_default()
+        };
+        let mut json = serde_json::to_value(base).unwrap_or_default();
+        if let (Some(config), Some(fields)) = (&self.operations_brand, json.as_object_mut()) {
+            if let Some(custom) = config.public_json().as_object() {
+                for name in ["displayName", "logo", "logoDark", "icon", "style"] {
+                    if let Some(value) = custom.get(name) {
+                        fields.insert(name.into(), value.clone());
+                    }
+                }
+            }
+        }
+        json.to_string()
     }
 }

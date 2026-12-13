@@ -74,6 +74,15 @@ async fn async_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let operations_worker =
+        match common::operations::start_operations_worker(init.inner.build_server()).await {
+            Ok(worker) => worker,
+            Err(error) => {
+                eprintln!("Cannot initialize persistent mail operations: {error}");
+                return ExitCode::FAILURE;
+            }
+        };
+
     // Init services
     init.start_services().await;
     init.start_queue_manager();
@@ -159,6 +168,13 @@ async fn async_main() -> ExitCode {
 
     // Shutdown collector
     Collector::shutdown();
+
+    if tokio::time::timeout(Duration::from_secs(10), operations_worker)
+        .await
+        .is_err()
+    {
+        eprintln!("Mail operations worker did not drain within shutdown deadline");
+    }
 
     // Wait for services to finish
     tokio::time::sleep(Duration::from_secs(1)).await;

@@ -48,6 +48,15 @@ impl ResolvedBrand {
                 texts.cookie_notice = translation.pick(|text| text.cookie_notice.as_deref());
             }
         }
+        if let Some(brand) = &self.operations_brand {
+            texts.display_name = Some(&brand.display_name);
+            if !brand.footer_text.is_empty() {
+                texts.footer_text = Some(&brand.footer_text);
+            }
+            if !brand.cookie_notice.is_empty() {
+                texts.cookie_notice = Some(&brand.cookie_notice);
+            }
+        }
         texts
     }
 

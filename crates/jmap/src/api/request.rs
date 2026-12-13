@@ -49,7 +49,9 @@ use crate::{
     thread::get::ThreadGet,
     vacation::{get::VacationResponseGet, set::VacationResponseSet},
 };
-use common::{Server, auth::AccessToken, network::memory::MemoryReservation};
+use common::{
+    Server, auth::AccessToken, network::memory::MemoryReservation, operations::OperationsApi,
+};
 use compact_str::format_compact;
 use http_proto::HttpSessionData;
 use jmap_proto::{
@@ -58,6 +60,7 @@ use jmap_proto::{
         QueryRequestMethod, Request, RequestMethod, SetRequestMethod,
         capability::{Capability, CapabilityIds},
         method::{MethodName, MethodObject},
+        reference::MaybeResultReference,
     },
     response::{CopyResponseMethod, Response, ResponseMethod, SetResponseMethod},
 };
@@ -281,6 +284,24 @@ impl RequestHandler for Server {
                 GetRequestMethod::Email(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     access_token.assert_has_access(req.account_id, Collection::Email)?;
+
+                    if req.account_id.document_id() != access_token.account_id() {
+                        let selection = match req.ids.as_ref() {
+                            Some(MaybeResultReference::Value(ids)) => ids.len().to_string(),
+                            _ => "all".to_string(),
+                        };
+                        self.operations_audit(
+                            access_token.account_id(),
+                            &session.remote_ip.to_string(),
+                            "mail.read",
+                            &format!(
+                                "account:{}:messages:{selection}",
+                                req.account_id.document_id()
+                            ),
+                            "access",
+                        )
+                        .await?;
+                    }
 
                     self.email_get(*req, access_token, using, reservation)
                         .await?
