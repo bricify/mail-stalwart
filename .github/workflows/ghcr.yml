@@ -34,6 +34,7 @@ jobs:
         run: |
           python3 tools/test_community_gate.py
           python3 tools/test_community_auth_format.py
+          python3 tools/test_community_role_format.py
           python3 tools/check_community.py
 
       - name: Checkout Bricify WebUI
