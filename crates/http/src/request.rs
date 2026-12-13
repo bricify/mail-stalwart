@@ -220,8 +220,8 @@ impl ParseHttp for Server {
                             path.next().and_then(BlobId::from_base32),
                             path.next(),
                         ) {
-                            if access_token.has_permission(Permission::Impersonate)
-                                && blob_id.class.account_id() != access_token.account_id()
+                            if access_token
+                                .operations_requires_mail_audit(blob_id.class.account_id())
                             {
                                 self.operations_audit(
                                     access_token.account_id(),

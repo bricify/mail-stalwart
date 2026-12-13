@@ -30,7 +30,7 @@ audit, alerts, config and branding endpoints. Read access requires both
 `impersonate` and `sysAccountQuery`; policy/alert mutation additionally requires
 `sysSecurityUpdate`, and branding mutation requires `sysBrandingUpdate`.
 Archive detail is plain text plus bounded attachment metadata; raw EML export
-includes attachments. Cross-account JMAP Email/get and HTTP downloads are also
+includes attachments. Privileged and cross-account JMAP Email/get and HTTP downloads are also
 audited before access. The first release does not provide a write API for audit
 rows or archive records.
 
@@ -43,7 +43,7 @@ Detailed transport traces are supplementary telemetry with visible coverage and
 heartbeat/gap warnings. They are not represented as a crash-proof journal.
 Accepted message history and independent archive retention are transactional.
 
-Local evidence: 13 common operations/brand unit tests, 3 HTTP unit tests,
+Local evidence: 14 common operations/brand unit tests, 3 HTTP unit tests,
 5 real-store tests (including SQLite close/reopen, independent blob retention
 through real purge, alert trigger/ack/recovery and expired body deletion),
 8 local health-watch tests, both community source gates, contamination gates,
@@ -66,7 +66,7 @@ python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui /p
 ```
 
 `.github/workflows/mail-operations.yml` repeats those tests on Linux with the
-pinned WebUI. It does not publish or deploy. The existing GHCR production build
+pinned WebUI and the official Mozilla sccache action using GitHub cache API v2. It does not publish or deploy. The existing GHCR production build
 retains its Cargo Chef/Zig/sccache cache scheme and now pins the new WebUI when
 this feature is promoted. Optional independent host monitoring is described in
 [MAIL-HEALTH-WATCH.md](MAIL-HEALTH-WATCH.md).

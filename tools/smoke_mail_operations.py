@@ -126,6 +126,17 @@ def main():
                 ok(status == 200 and isinstance(page.get('items'),list), route+' list responds with real persisted records')
             audit_before = call('/api/operations/audit')[1]['total']
             ok(audit_before >= 2, 'brand and policy writes produce durable audit')
+            status, session, _ = call('/jmap/session')
+            ok(status == 200 and bool(session.get('accounts')), 'authenticated JMAP session')
+            owner = next(iter(session['accounts']))
+            status, reply, _ = call('/jmap', 'POST', {
+                'using':['urn:ietf:params:jmap:core','urn:ietf:params:jmap:mail'],
+                'methodCalls':[['Email/get',{'accountId':owner,'ids':[]},'own-mail-read']]})
+            ok(status == 200 and reply.get('methodResponses', [[]])[0][0] == 'Email/get',
+                'privileged own-mail JMAP read succeeds')
+            audit = call('/api/operations/audit')[1]
+            ok(any(row.get('action') == 'mail.read' for row in audit['items']),
+                'privileged own-mail read is durably audited')
             ok(call('/admin/', authenticated=False)[0] == 200, 'bundled WebUI served')
             stop(); start()
             ok(call('/branding', authenticated=False)[1]['displayName'] == brand['displayName'], 'brand survives process restart')

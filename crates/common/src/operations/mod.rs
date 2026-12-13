@@ -199,6 +199,15 @@ impl ArchiveRecord {
     }
 }
 
+/// Audit privileged management reads even when the administrator owns the mailbox.
+/// Restricted mail-only OAuth tokens do not carry the impersonation permission.
+impl crate::auth::AccessToken {
+    pub fn operations_requires_mail_audit(&self, target_account_id: u32) -> bool {
+        self.has_permission(registry::schema::enums::Permission::Impersonate)
+            || target_account_id != self.account_id()
+    }
+}
+
 pub trait OperationsApi: Sync + Send {
     fn operations_config(&self) -> impl Future<Output = trc::Result<OperationsConfig>> + Send;
     fn operations_save_config(
@@ -754,6 +763,31 @@ fn matches_query(row: &Value, query: &OperationsQuery, bounds: (Option<u64>, Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn privileged_own_mail_and_cross_account_access_require_audit() {
+        use crate::auth::{AccessToken, TokenScope, oauth::scope::OAuthScopes};
+        use registry::schema::enums::Permission;
+        let personal = AccessToken::from_permissions(7, []);
+        assert!(!personal.operations_requires_mail_audit(7));
+        assert!(personal.operations_requires_mail_audit(8));
+        let admin = AccessToken::from_permissions(7, [Permission::Impersonate]);
+        assert!(admin.operations_requires_mail_audit(7));
+        assert!(
+            admin
+                .clone()
+                .with_token_scope(Some(TokenScope::External {
+                    scopes: OAuthScopes::FULL
+                }))
+                .operations_requires_mail_audit(7)
+        );
+        assert!(
+            !admin
+                .with_token_scope(Some(TokenScope::External {
+                    scopes: OAuthScopes::MAIL
+                }))
+                .operations_requires_mail_audit(7)
+        );
+    }
     #[test]
     fn config_rejects_invalid_retention_and_duplicate_rules() {
         let mut c = OperationsConfig::default();

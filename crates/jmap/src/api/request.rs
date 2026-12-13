@@ -285,7 +285,7 @@ impl RequestHandler for Server {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     access_token.assert_has_access(req.account_id, Collection::Email)?;
 
-                    if req.account_id.document_id() != access_token.account_id() {
+                    if access_token.operations_requires_mail_audit(req.account_id.document_id()) {
                         let selection = match req.ids.as_ref() {
                             Some(MaybeResultReference::Value(ids)) => ids.len().to_string(),
                             _ => "all".to_string(),
