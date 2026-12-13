@@ -115,6 +115,7 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
     cargo zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats enterprise exchange" && \
+    sccache --show-stats && \
     mv /app/target/${TARGET}/release/stalwart /app/artifact/stalwart
 
 # *****************
@@ -137,6 +138,8 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     chown stalwart:stalwart /etc/stalwart /var/lib/stalwart
 COPY --from=builder --chmod=0755 /app/artifact/stalwart /usr/local/bin/stalwart
 RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
+COPY --from=webui /webui.zip /opt/stalwart/webui.zip
+ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]
@@ -159,6 +162,8 @@ RUN apk add --update --no-cache ca-certificates curl tzdata libcap && \
     chown stalwart:stalwart /etc/stalwart /var/lib/stalwart
 COPY --from=builder --chmod=0755 /app/artifact/stalwart /usr/local/bin/stalwart
 RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
+COPY --from=webui /webui.zip /opt/stalwart/webui.zip
+ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]
