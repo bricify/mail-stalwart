@@ -35,6 +35,8 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     chown stalwart:stalwart /etc/stalwart /var/lib/stalwart
 COPY --from=builder --chmod=0755 /output/stalwart /usr/local/bin/stalwart
 RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
+COPY --from=webui /webui.zip /opt/stalwart/webui.zip
+ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]
