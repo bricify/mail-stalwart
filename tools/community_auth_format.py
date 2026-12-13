@@ -34,6 +34,11 @@ def write_integer(value: int) -> bytes:
     return ((value << width) | (1 << (width - 1))).to_bytes(width, 'little')
 
 
+def write_block_length(value: int) -> bytes:
+    """Match the public registry serializer's reserved short-block header."""
+    return ((value << 2) | 2).to_bytes(2, 'little') if value < 1 << 14 else write_integer(value)
+
+
 def convert_authentication(record: bytes, *, discard_role_ids: tuple[int, ...] | None = None) -> bytes:
     if not record or record[0] != 0:
         raise ValueError('Only uncompressed authentication record version 0 is supported')
@@ -74,7 +79,7 @@ def convert_authentication(record: bytes, *, discard_role_ids: tuple[int, ...] |
     # The community serializer reserves an empty, length-delimited block here.
     empty_block = bytes.fromhex('0a000101')
     body = record[body_start:slot_start] + empty_block + record[slot_end:]
-    return b'\x00' + write_integer(len(body)) + body
+    return b'\x00' + write_block_length(len(body)) + body
 
 
 def main() -> None:

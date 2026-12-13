@@ -28,13 +28,16 @@ fn escaped(input: &str) -> Result<Vec<u8>, String> {
     Ok(result)
 }
 
-fn check_record(object_type: ObjectType, value: &[u8]) -> Result<(), String> {
+fn check_record(object_type: ObjectType, value: &[u8], canonical: bool) -> Result<(), String> {
     let mut stream = PickledStream::new(value).ok_or("Invalid record frame")?;
     let object = ObjectInner::unpickle(object_type, &mut stream).ok_or("Cannot decode record")?;
     if stream.remaining_len() != 0 {
         return Err("Trailing record bytes".into());
     }
     let bytes = object.to_pickled_vec();
+    if canonical && bytes != value {
+        return Err("Record changes on community serialization; migration review required".into());
+    }
     let mut stream = PickledStream::new(&bytes).ok_or("Invalid round-trip frame")?;
     let restored =
         ObjectInner::unpickle(object_type, &mut stream).ok_or("Cannot decode round-trip")?;
@@ -45,10 +48,11 @@ fn check_record(object_type: ObjectType, value: &[u8]) -> Result<(), String> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut canonical = false;
     match std::env::args().nth(1).as_deref() {
         Some("--help") => {
             println!(
-                "community-store-check [--self-test]\nRead an offline registry console dump from stdin. No database access or writes."
+                "community-store-check [--self-test|--require-canonical]\nRead an offline registry console dump from stdin. No database access or writes."
             );
             return Ok(());
         }
@@ -56,13 +60,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             check_record(
                 ObjectType::Authentication,
                 &Authentication::default().to_pickled_vec(),
+                true,
             )?;
-            assert!(check_record(ObjectType::Authentication, &[0, 1]).is_err());
+            assert!(check_record(ObjectType::Authentication, &[0, 1], true).is_err());
             assert_eq!(escaped(r"s\x00\x0f")?, b"s\x00\x0f");
             assert!(escaped(r"\xzz").is_err());
             println!("Community decoder self-test passed.");
             return Ok(());
         }
+        Some("--require-canonical") => canonical = true,
         Some(_) => return Err("Unknown argument".into()),
         None => {}
     }
@@ -87,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             continue;
         };
         checked += 1;
-        if let Err(error) = check_record(object_type, &escaped(value)?) {
+        if let Err(error) = check_record(object_type, &escaped(value)?, canonical) {
             // Values can contain credentials. Only print the public type name.
             eprintln!("{}: {error}", object_type.as_str());
             failed += 1;

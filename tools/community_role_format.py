@@ -5,7 +5,7 @@ Public role bindings, descriptions, and public allow/deny entries are preserved.
 No database access is performed. The numeric removed codes are compatibility
 facts from the same upstream schema version, not enterprise implementations.
 """
-from community_auth_format import read_integer, write_integer
+from community_auth_format import read_integer, write_integer, write_block_length
 
 REMOVED_PERMISSIONS = frozenset([
     2, 218, 219, 221, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259,
@@ -55,4 +55,4 @@ def convert_role(record: bytes, allowed: frozenset[int]) -> tuple[bytes, int]:
     if p != len(record):
         raise ValueError('Trailing role fields')
     body = prefix + b''.join(permission_maps)
-    return b'\x00' + write_integer(len(body)) + body, removed
+    return b'\x00' + write_block_length(len(body)) + body, removed
