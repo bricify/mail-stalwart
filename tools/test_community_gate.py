@@ -31,6 +31,12 @@ class CommunityGateTests(unittest.TestCase):
     def test_sel_snippet_in_agpl_file_is_rejected(self):
         self.check_tree({'src/file.rs': '// SPDX-License-Identifier: AGPL-3.0-only\n// SPDX-SnippetBegin\n// SPDX-License-Identifier: LicenseRef-SEL\n'}, False)
 
+    def test_sidecar_license_is_rejected(self):
+        self.check_tree({'asset.svg.license': 'SPDX-License-Identifier: LicenseRef-SEL\n'}, False)
+
+    def test_cargo_package_license_is_rejected(self):
+        self.check_tree({'Cargo.toml': '[package]\nname = "fixture"\nlicense = "LicenseRef-SEL"\n'}, False)
+
     def test_agpl_option_and_copyright_are_allowed(self):
         self.check_tree({'src/file.rs': '// SPDX-FileCopyrightText: Upstream author\n// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL\n'}, True)
 

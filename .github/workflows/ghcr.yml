@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: ${{ inputs.webui_ref || '497bc39e2ae3609f884ce37d3d821f5ce0701104' }}
+          ref: ${{ inputs.webui_ref || 'f13c46d08fde981fa31308dfce2f87b28a545289' }}
           path: .bricify-webui
 
       - name: Audit community WebUI source

@@ -11,7 +11,7 @@ paths = subprocess.check_output(
     ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=root
 ).decode().split('\0')
 restricted = re.compile(
-    r'^\s*(?:\*|//|#)\s*SPDX-License-Identifier:\s*(.*LicenseRef-SEL.*)$', re.M
+    r'^\s*(?:(?:\*|//|/\*+|#)\s*)?SPDX-License-Identifier:\s*(.*LicenseRef-SEL.*)$', re.M
 )
 errors = []
 checked = 0
@@ -25,10 +25,13 @@ for name in sorted(set(paths)):
         continue
     checked += 1
     restricted_licenses = restricted.findall(text)
-    if any(license.strip() != 'AGPL-3.0-only OR LicenseRef-SEL' for license in restricted_licenses):
+    if any(license.removesuffix('*/').strip() != 'AGPL-3.0-only OR LicenseRef-SEL' for license in restricted_licenses):
         errors.append(f'{name}: proprietary license declaration or snippet')
     if path.name == 'Cargo.toml':
         manifest = tomllib.loads(text)
+        license = manifest.get('package', {}).get('license', '')
+        if 'LicenseRef-SEL' in license and license != 'AGPL-3.0-only OR LicenseRef-SEL':
+            errors.append(f'{name}: proprietary Cargo package license')
         features = manifest.get('features', {})
         if 'enterprise' in features or any(
             'enterprise' in values or any(v.endswith('/enterprise') for v in values)
