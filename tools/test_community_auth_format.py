@@ -12,7 +12,7 @@ def fixture(directory=False, tenant_count=0):
     prefix += encode(1) + encode(300)
     # Remaining public fields are opaque to the converter and must be preserved.
     suffix = encode(1) + encode(400) + encode(0) + encode(8) + encode(128) + encode(2)
-    body = prefix + encode(tenant_count) + suffix
+    body = prefix + encode(tenant_count) + b''.join(encode(700 + i) for i in range(tenant_count)) + suffix
     return b'\x00' + encode(len(body)) + body, prefix, suffix
 
 
@@ -33,6 +33,15 @@ class FormatTests(unittest.TestCase):
     def test_populated_tenant_bindings_are_refused(self):
         with self.assertRaisesRegex(ValueError, 'Nonempty'):
             convert_authentication(fixture(tenant_count=1)[0])
+
+    def test_only_exact_reviewed_template_ids_can_be_discarded(self):
+        record, prefix, suffix = fixture(tenant_count=2)
+        converted = convert_authentication(record, discard_role_ids=(700, 701))
+        _, start = read_integer(converted, 1)
+        self.assertEqual(converted[start:], prefix + bytes.fromhex('0a000101') + suffix)
+        for wrong in [(), (700,), (701, 700), (700, 702)]:
+            with self.assertRaises(ValueError):
+                convert_authentication(record, discard_role_ids=wrong)
 
     def test_truncated_and_compressed_records_are_refused(self):
         record = fixture()[0]

@@ -2,7 +2,8 @@
 """Convert the empty legacy authentication slot to the community wire format.
 
 This handles data, not enterprise functionality. It refuses populated tenant
-bindings, compressed records, unknown versions and unexpected layouts. Run only
+bindings unless their exact IDs are explicitly identified as unused templates.
+It also refuses compressed records, unknown versions and unexpected layouts. Run only
 against an offline, backed-up store after validating an isolated copy. Database
 edition changes and store writes are deliberately outside this converter.
 """
@@ -33,7 +34,7 @@ def write_integer(value: int) -> bytes:
     return ((value << width) | (1 << (width - 1))).to_bytes(width, 'little')
 
 
-def convert_authentication(record: bytes) -> bytes:
+def convert_authentication(record: bytes, *, discard_role_ids: tuple[int, ...] | None = None) -> bytes:
     if not record or record[0] != 0:
         raise ValueError('Only uncompressed authentication record version 0 is supported')
     size, body_start = read_integer(record, 1)
@@ -58,8 +59,16 @@ def convert_authentication(record: bytes) -> bytes:
             _, offset = read_integer(record, offset)
     slot_start = offset
     count, slot_end = read_integer(record, slot_start)
-    if count != 0:
-        raise ValueError('Nonempty legacy tenant bindings require explicit data migration')
+    if count > len(record) - slot_end:
+        raise ValueError('Invalid legacy role map length')
+    roles = []
+    for _ in range(count):
+        role, slot_end = read_integer(record, slot_end)
+        roles.append(role)
+    if roles and tuple(roles) != discard_role_ids:
+        raise ValueError('Nonempty legacy tenant bindings require an exact, reviewed discard list')
+    if discard_role_ids is not None and tuple(roles) != discard_role_ids:
+        raise ValueError('Reviewed discard list does not match the record')
     if slot_end >= len(record):
         raise ValueError('Missing public authentication settings')
     # The community serializer reserves an empty, length-delimited block here.
@@ -72,9 +81,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='File containing one base64 legacy record')
     parser.add_argument('output', type=Path, help='New base64 record; must not already exist')
+    parser.add_argument('--discard-unused-tenant-role-ids',
+                        help='Exact ordered IDs, comma separated; requires a verified tenant-free store')
     args = parser.parse_args()
     source = base64.b64decode(args.input.read_text().strip(), validate=True)
-    converted = convert_authentication(source)
+    discard_ids = (tuple(int(value) for value in args.discard_unused_tenant_role_ids.split(','))
+                   if args.discard_unused_tenant_role_ids else None)
+    converted = convert_authentication(source, discard_role_ids=discard_ids)
     with args.output.open('x', encoding='ascii') as output:
         output.write(base64.b64encode(converted).decode('ascii') + '\n')
     args.output.chmod(0o600)
