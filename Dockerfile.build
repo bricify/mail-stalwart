@@ -135,7 +135,7 @@ RUN \
     --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
     source /env-cargo && \
-    export SCCACHE_IDLE_TIMEOUT=0 && \
+    export SCCACHE_IDLE_TIMEOUT=0 SCCACHE_LOG=debug SCCACHE_ERROR_LOG=/tmp/community-sccache-errors.log && \
     mkdir -p /tmp/community-cache-probe/src && \
     printf '[package]\nname = "bricify-cache-probe"\nversion = "0.0.0"\nedition = "2024"\n[profile.release]\nlto = true\ncodegen-units = 1\nincremental = false\nstrip = "symbols"\n' > /tmp/community-cache-probe/Cargo.toml && \
     printf '// SPDX-License-Identifier: AGPL-3.0-only\npub fn cache_probe() -> u8 { 1 }\n' > /tmp/community-cache-probe/src/lib.rs && \
@@ -147,7 +147,9 @@ RUN \
     cargo zigbuild --manifest-path /tmp/community-cache-probe/Cargo.toml --release --target ${BUILD_TARGET} && \
     sccache --show-stats > /tmp/community-cache-stats.txt && \
     cat /tmp/community-cache-stats.txt && \
-    grep -Eq '^Cache hits[[:space:]]+[1-9]' /tmp/community-cache-stats.txt && \
+    (grep -Eq '^Cache hits[[:space:]]+[1-9]' /tmp/community-cache-stats.txt || \
+        { grep -Ei 'error|failed|warn' /tmp/community-sccache-errors.log | \
+          sed -E 's/eyJ[A-Za-z0-9_.-]+/[redacted]/g; s#https?://[^[:space:]]+#[url]#g'; exit 1; }) && \
     sccache --stop-server
 
 # *****************
