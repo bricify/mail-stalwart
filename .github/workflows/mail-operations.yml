@@ -21,6 +21,7 @@ jobs:
       CARGO_BUILD_JOBS: "2"
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_LOG: sccache::server=debug
       ACTIONS_CACHE_SERVICE_V2: "true"
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +52,8 @@ jobs:
           npm run build
           cd dist
           zip -qr "$RUNNER_TEMP/mail-operations-webui.zip" .
+      - name: Configure private compiler cache diagnostics
+        run: printf 'SCCACHE_ERROR_LOG=%s/mail-sccache.log\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Install compiler cache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
@@ -63,5 +66,9 @@ jobs:
         run: python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui "$RUNNER_TEMP/mail-operations-webui.zip"
       - name: Independent monitoring image
         run: |
-          docker build -f Dockerfile.health-watch -t mail-health-watch:verify .
+          docker build -f Dockerfile.health-watch --build-arg SOURCE_REVISION="$GITHUB_SHA" -t mail-health-watch:verify .
           docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges mail-health-watch:verify --help
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /bin/sh mail-health-watch:verify -c 'test -s /usr/share/licenses/bricify-mail-watch/AGPL-3.0-only.txt && test -s /usr/share/licenses/bricify-mail-watch/SOURCE.txt'
+      - name: Aggregate cache diagnostics without secrets
+        if: always()
+        run: python3 tools/cache_diagnostics.py

@@ -105,3 +105,7 @@ Run on a different host if whole-mail-host outage notification is required.
 The mail server image itself sets `STALWART_OPERATIONS_DISK_PATH=/var/lib/stalwart`
 to sample the mounted mailbox filesystem. An unsupported/missing filesystem is
 shown as unknown rather than zero free space or a healthy disk.
+
+The monitoring image includes its AGPL license and source pointer. Set
+`MAIL_WATCH_SOURCE_REVISION` to the exact Git commit when building for distribution;
+the verification workflow supplies its immutable commit automatically.

@@ -6,6 +6,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.health-watch
+      args:
+        SOURCE_REVISION: ${MAIL_WATCH_SOURCE_REVISION:-feature/mail-operations}
     restart: unless-stopped
     read_only: true
     user: "65532:65532"

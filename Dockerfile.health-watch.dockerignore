@@ -3,3 +3,5 @@
 !Dockerfile.health-watch
 !tools/
 !tools/mail_health_watch.py
+!LICENSES/
+!LICENSES/AGPL-3.0-only.txt

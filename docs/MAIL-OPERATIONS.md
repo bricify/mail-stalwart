@@ -43,7 +43,7 @@ Detailed transport traces are supplementary telemetry with visible coverage and
 heartbeat/gap warnings. They are not represented as a crash-proof journal.
 Accepted message history and independent archive retention are transactional.
 
-Local evidence: 14 common operations/brand unit tests, 3 HTTP unit tests,
+Local evidence: 16 common operations/brand unit tests, 3 HTTP unit tests,
 5 real-store tests (including SQLite close/reopen, independent blob retention
 through real purge, alert trigger/ack/recovery and expired body deletion),
 8 local health-watch tests, both community source gates, contamination gates,

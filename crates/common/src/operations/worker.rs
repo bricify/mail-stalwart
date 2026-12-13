@@ -166,30 +166,7 @@ impl Server {
             let status = event_status(event_name);
             // Only explicitly safe metadata fields are persisted. Raw protocol bodies,
             // authentication tokens, credentials and nested error payloads are excluded.
-            let mut details = String::new();
-            for name in [
-                "code",
-                "result",
-                "reason",
-                "response",
-                "domain",
-                "hostname",
-                "remotePort",
-            ] {
-                if let Some(v) = data.get(name).filter(|v| v.is_string() || v.is_number()) {
-                    if !details.is_empty() {
-                        details.push_str("; ")
-                    };
-                    details.push_str(name);
-                    details.push_str(": ");
-                    details.push_str(&clipped(
-                        v.as_str()
-                            .map_or_else(|| v.to_string(), str::to_string)
-                            .as_str(),
-                        256,
-                    ));
-                }
-            }
+            let details = event_summary(event.inner.typ, data);
             let to = match &data["to"] {
                 Value::Array(values) => values
                     .iter()
@@ -201,15 +178,7 @@ impl Server {
             };
             let mut row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue,"spanId":span,"direction":if kind=="outbound"{"outbound"}else if kind=="inbound"{"inbound"}else{"system"},"from":text("from"),"to":to,"subject":"","status":status,"event":event_name,"details":clipped(&details,1024),"remoteIp":text("remoteIp"),"durability":"telemetry"});
             if let Some(context) = &context {
-                for field in ["from", "to", "subject", "remoteIp"] {
-                    if row[field].as_str().is_some_and(str::is_empty)
-                        || row[field].as_array().is_some_and(Vec::is_empty)
-                    {
-                        row[field] = context[field].clone();
-                    }
-                }
-                row["sourceIp"] = context["remoteIp"].clone();
-                row["submissionSpanId"] = context["spanId"].clone();
+                enrich_from_queue_context(&mut row, context);
             }
             batch.set(class(&format!("{kind}/{time:020}-{id}")), encode(&row)?);
             if event.inner.typ == EventType::Telemetry(trc::TelemetryEvent::EventsDropped) {
@@ -399,11 +368,87 @@ impl Server {
         self.store().write_batch(&mut batch).await.map(|_| ())
     }
 }
+// Submission context identifies the origin, never the remote delivery server.
+fn enrich_from_queue_context(row: &mut Value, context: &Value) {
+    for field in ["from", "to", "subject"] {
+        if row[field].as_str().is_some_and(str::is_empty)
+            || row[field].as_array().is_some_and(Vec::is_empty)
+        {
+            row[field] = context[field].clone();
+        }
+    }
+    row["sourceIp"] = context["remoteIp"].clone();
+    row["submissionSpanId"] = context["spanId"].clone();
+    if row["direction"] == "inbound" && row["remoteIp"].as_str().is_some_and(str::is_empty) {
+        row["remoteIp"] = context["remoteIp"].clone();
+    }
+}
+
+/// Persist SMTP business responses without copying raw protocol/auth payloads.
+fn event_summary(event: EventType, data: &Value) -> String {
+    let name = event.as_str();
+    let authentication =
+        name.starts_with("auth.") || name.contains("auth-") || name.ends_with(".auth");
+    let business_response =
+        !authentication && matches!(event, EventType::Delivery(_) | EventType::Smtp(_));
+    let mut parts = Vec::new();
+    for key in [
+        "code",
+        "result",
+        "reason",
+        "response",
+        "domain",
+        "hostname",
+        "remotePort",
+        "details",
+    ] {
+        if (authentication && matches!(key, "reason" | "response" | "details"))
+            || (key == "details" && !business_response)
+        {
+            continue;
+        }
+        if let Some(value) = data.get(key).filter(|v| v.is_string() || v.is_number()) {
+            parts.push(format!(
+                "{key}: {}",
+                clipped(
+                    &value
+                        .as_str()
+                        .map_or_else(|| value.to_string(), str::to_string),
+                    256
+                )
+            ));
+        }
+    }
+    if business_response {
+        let cause = &data["causedBy"]["data"];
+        let auth_cause = cause["details"]
+            .as_str()
+            .is_some_and(|s| s.to_ascii_lowercase().contains("auth"));
+        for key in ["code", "details", "reason"] {
+            if auth_cause && key == "reason" {
+                continue;
+            }
+            if let Some(value) = cause.get(key).filter(|v| v.is_string() || v.is_number()) {
+                parts.push(format!(
+                    "cause.{key}: {}",
+                    clipped(
+                        &value
+                            .as_str()
+                            .map_or_else(|| value.to_string(), str::to_string),
+                        256
+                    )
+                ));
+            }
+        }
+    }
+    clipped(&parts.join("; "), 1024)
+}
+
 fn max_string(v: &Value) -> String {
     v.as_str().map(|s| clipped(s, 512)).unwrap_or_default()
 }
 fn event_status(name: &str) -> &'static str {
-    if name.ends_with("delivered") || name.ends_with("completed") {
+    if name.ends_with("delivered") {
         "transportAccepted"
     } else if name.contains("rejected")
         || name.contains("blocked")
@@ -442,6 +487,60 @@ fn event_status(name: &str) -> &'static str {
 mod tests {
     use super::*;
     #[test]
+    fn submission_address_is_never_used_as_delivery_endpoint() {
+        let context = json!({"remoteIp":"198.51.100.1","spanId":"7","from":"sender@example.test","to":["to@example.test"],"subject":"test"});
+        let mut outbound =
+            json!({"direction":"outbound","remoteIp":"","from":"","to":[],"subject":""});
+        enrich_from_queue_context(&mut outbound, &context);
+        assert_eq!(outbound["sourceIp"], "198.51.100.1");
+        assert_eq!(outbound["remoteIp"], "");
+        outbound["remoteIp"] = json!("203.0.113.25");
+        enrich_from_queue_context(&mut outbound, &context);
+        assert_eq!(outbound["remoteIp"], "203.0.113.25");
+        let mut inbound =
+            json!({"direction":"inbound","remoteIp":"","from":"","to":[],"subject":""});
+        enrich_from_queue_context(&mut inbound, &context);
+        assert_eq!(inbound["remoteIp"], "198.51.100.1");
+    }
+    #[test]
+    fn smtp_response_text_is_preserved_but_auth_payloads_are_not() {
+        let event = Arc::new(Event {
+            inner: EventDetails {
+                typ: EventType::Delivery(trc::DeliveryEvent::RcptToRejected),
+                timestamp: 1,
+                level: trc::Level::Info,
+                span: None,
+            },
+            keys: vec![
+                (Key::Code, trc::Value::UInt(550)),
+                (Key::Details, trc::Value::String("Mailbox disabled".into())),
+                (Key::Value, trc::Value::String("private-payload".into())),
+                (
+                    Key::CausedBy,
+                    trc::Value::Event(
+                        trc::SmtpEvent::Error
+                            .into_err()
+                            .reason("Recipient rejected"),
+                    ),
+                ),
+            ],
+        });
+        let json = serde_json::to_value(JsonEventSerializer::new(&event)).unwrap();
+        let summary = event_summary(event.inner.typ, &json["data"]);
+        assert!(
+            summary.contains("550")
+                && summary.contains("Mailbox disabled")
+                && summary.contains("Recipient rejected")
+        );
+        assert!(!summary.contains("private-payload"));
+        let auth = event_summary(
+            EventType::Delivery(trc::DeliveryEvent::AuthFailed),
+            &json!({"code":535,"reason":"private-auth-payload","details":"private-auth-payload","response":"private-auth-payload"}),
+        );
+        assert!(auth.contains("535"));
+        assert!(!auth.contains("private-auth-payload"));
+    }
+    #[test]
     fn raw_protocol_events_are_never_collected() {
         assert!(!selected(EventType::Delivery(trc::DeliveryEvent::RawInput)));
         assert!(!selected(EventType::Smtp(trc::SmtpEvent::RawOutput)));
@@ -464,6 +563,8 @@ mod tests {
     #[test]
     fn event_outcomes() {
         assert_eq!(event_status("delivery.delivered"), "transportAccepted");
+        // Queue completion also occurs after failures/expiry; it is not an SMTP acknowledgement.
+        assert_eq!(event_status("delivery.completed"), "info");
         assert_eq!(event_status("smtp.mailbox-does-not-exist"), "failed");
         assert_eq!(event_status("delivery.rcpt-to-rejected"), "rejected");
         assert_eq!(event_status("queue.rescheduled"), "deferred");

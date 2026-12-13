@@ -4,6 +4,12 @@ RUN apk add --no-cache ca-certificates \
     && mkdir -p /var/lib/mail-watch \
     && chown 65532:65532 /var/lib/mail-watch
 COPY tools/mail_health_watch.py /opt/mail_health_watch.py
+COPY LICENSES/AGPL-3.0-only.txt /usr/share/licenses/bricify-mail-watch/AGPL-3.0-only.txt
+ARG SOURCE_REVISION=feature/mail-operations
+LABEL org.opencontainers.image.source="https://github.com/bricify/mail-stalwart" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}"
+RUN printf 'Corresponding source: https://github.com/bricify/mail-stalwart/tree/%s\n' "$SOURCE_REVISION" > /usr/share/licenses/bricify-mail-watch/SOURCE.txt
 USER 65532:65532
 WORKDIR /var/lib/mail-watch
 ENTRYPOINT ["python3", "-B", "/opt/mail_health_watch.py"]
