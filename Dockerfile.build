@@ -103,34 +103,14 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
     cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats exchange"
-# Copy the source code
-COPY . .
+# Select the current GitHub cache API explicitly inside BuildKit containers.
 ENV RUSTC_WRAPPER="sccache" \
-    SCCACHE_GHA_ENABLED=true
-# Build generic version
-RUN \
-    --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
-    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
-    --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    source /env-cargo && \
-    cargo zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats exchange" && \
-    sccache --show-stats && \
-    mv /app/target/${TARGET}/release/stalwart /app/artifact/stalwart
-
-# Include notices from downloaded Rust dependencies without invalidating compilation.
-RUN \
-    --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    RUSTC_WRAPPER= cargo fetch --locked --target ${TARGET} && \
-    mkdir -p /app/artifact/licenses && \
-    find /usr/local/cargo/registry/src /usr/local/cargo/git/checkouts -type f \
-        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) \
-        -exec cp --parents -t /app/artifact/licenses {} + && \
-    ! grep -R -l 'Stalwart Enterprise License' /app/artifact/licenses
+    SCCACHE_GHA_ENABLED=true \
+    SCCACHE_IDLE_TIMEOUT=0 \
+    ACTIONS_CACHE_SERVICE_V2=true
 
 # Prove that compiler artifacts survive a daemon restart in the shared cache.
-# This runs after the cached Stalwart build, so it does not invalidate compilation.
+# Fail before compiling Stalwart if the shared compiler cache cannot write and read.
 RUN \
     --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
@@ -152,6 +132,31 @@ RUN \
         { grep -Ei 'error|failed|warn' /tmp/community-sccache-errors.log | \
           sed -E 's/eyJ[A-Za-z0-9_.-]+/[redacted]/g; s#https?://[^[:space:]]+#[url]#g'; exit 1; }) && \
     sccache --stop-server
+
+# Copy the source code only after the small compiler cache check succeeds.
+COPY . .
+# Build generic version
+RUN \
+    --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    source /env-cargo && \
+    cargo zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats exchange" && \
+    sccache --show-stats && \
+    sccache --stop-server && \
+    mv /app/target/${TARGET}/release/stalwart /app/artifact/stalwart
+
+# Include notices from downloaded Rust dependencies without invalidating compilation.
+RUN \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    RUSTC_WRAPPER= cargo fetch --locked --target ${TARGET} && \
+    mkdir -p /app/artifact/licenses && \
+    find /usr/local/cargo/registry/src /usr/local/cargo/git/checkouts -type f \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) \
+        -exec cp --parents -t /app/artifact/licenses {} + && \
+    ! grep -R -l 'Stalwart Enterprise License' /app/artifact/licenses
 
 # *****************
 # Binary stage
