@@ -122,7 +122,7 @@ RUN \
 RUN \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo fetch --locked --target ${TARGET} && \
+    RUSTC_WRAPPER= cargo fetch --locked --target ${TARGET} && \
     mkdir -p /app/artifact/licenses && \
     find /usr/local/cargo/registry/src /usr/local/cargo/git/checkouts -type f \
         \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) \
