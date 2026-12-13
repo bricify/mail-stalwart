@@ -17,3 +17,9 @@ The WebUI user menu links to the exact corresponding WebUI and server revisions 
 No Dashboard or delivery history replacement is included in this removal change. These features will be independently designed after the community image is built and deployed successfully.
 
 The supported server image release path is `.github/workflows/ghcr.yml`. Inherited upstream multi-platform release workflows are excluded from this branch so they cannot publish around the community gate. The originals remain available on `upstream`.
+
+## Existing data stores
+
+An existing store written by an enterprise-enabled binary is not automatically compatible with the community binary, even when no enterprise license was active. Keep the edition/version check enabled. Back up the stopped store and verify migration on an isolated copy before any production rollout. Do not initialize an empty replacement store or change the production edition marker to suppress a startup error.
+
+`tools/community_auth_format.py` converts one narrowly identified legacy authentication record with an empty tenant-role slot into the community wire representation. It preserves the public role maps and the remaining authentication policy bytes. It rejects populated tenant bindings and unfamiliar layouts, does not open a database, and does not change a database version. It is a conversion primitive, not a general store migration utility; a successful conversion alone is not deployment acceptance.
