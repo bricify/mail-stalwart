@@ -53,7 +53,5 @@ memchr = "2.8"
 
 [features]
 dev_mode = []
-enterprise = ["store/enterprise", "http_proto/enterprise", "jmap_proto/enterprise", "smtp/enterprise", "utils/enterprise", "common/enterprise", "services/enterprise", "directory/enterprise", "trc/enterprise", "spam-filter/enterprise", "email/enterprise", "groupware/enterprise", "registry/enterprise"]
-
 [lints]
 workspace = true

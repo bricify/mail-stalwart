@@ -467,16 +467,6 @@ impl<T: SessionStream> SessionData<T> {
                 .account(dest_account_id)
                 .await
                 .imap_ctx(&arguments.tag, trc::location!())?;
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            let mut tenant_budget = self
-                .server
-                .tenant_quota_budget(&dest_account)
-                .await
-                .imap_ctx(&arguments.tag, trc::location!())?;
-            // SPDX-SnippetEnd
             let mut sources = CopySources::new(
                 src_account_id,
                 ids.iter().map(|imap_id| imap_id.id).collect(),
@@ -540,12 +530,6 @@ impl<T: SessionStream> SessionData<T> {
                     .copy_message(
                         source,
                         &dest_account,
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        &mut tenant_budget,
-                        // SPDX-SnippetEnd
                         vec![dest_mailbox_id],
                         keywords,
                         email.map(|email| email.received_at()).unwrap_or_else(now),

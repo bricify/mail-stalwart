@@ -18,7 +18,7 @@ use calcard::{
 };
 use common::{CachedName, GroupwareResources, Server, auth::AccessToken};
 use store::{ahash::AHashMap, roaring::RoaringBitmap};
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 use trc::AddContext;
 use types::acl::Acl;
 
@@ -116,18 +116,6 @@ impl DefaultFreeBusy {
             return Ok(DefaultFreeBusy::Denied);
         }
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let granted = server
-            .try_account(account_id)
-            .await
-            .caused_by(trc::location!())?
-            .is_some_and(|account| account.is_same_tenant(access_token));
-        // SPDX-SnippetEnd
-
-        #[cfg(not(feature = "enterprise"))]
         let granted = true;
 
         Ok(Self::of(granted))

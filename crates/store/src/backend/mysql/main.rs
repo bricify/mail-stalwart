@@ -81,40 +81,11 @@ impl MysqlStore {
         );
 
         let sql = Arc::new(SqlStatements::new());
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut replicas = vec![];
-        #[cfg(feature = "enterprise")]
-        for replica in config.read_replicas {
-            replicas.push(Store::MySQL(Arc::new(MysqlStore {
-                conn_pool: Pool::new(
-                    opts.clone()
-                        .ip_or_hostname(replica.host)
-                        .user(replica.auth_username)
-                        .pass(replica.auth_secret.secret().await?.map(|v| v.into_owned()))
-                        .db_name(Some(replica.database))
-                        .tcp_port(replica.port as u16),
-                ),
-                sql: sql.clone(),
-            })))
-        }
-        // SPDX-SnippetEnd
 
         let primary = Store::MySQL(Arc::new(MysqlStore {
             conn_pool: Pool::new(opts),
             sql,
         }));
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if !replicas.is_empty() {
-            return backend::composite::read_replica::SQLReadReplica::open(primary, replicas);
-        }
-        // SPDX-SnippetEnd
 
         Ok(primary)
     }

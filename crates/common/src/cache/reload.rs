@@ -23,7 +23,7 @@ use registry::{
 use std::sync::Arc;
 use store::{LookupStores, registry::bootstrap::Bootstrap, write::now};
 
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 use store::Store;
 
 pub struct ReloadResult {
@@ -108,40 +108,12 @@ impl Server {
             _ => {
                 // Load stores
                 let directory = Directories::build(&mut bootstrap).await;
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                let (metrics, tracing) = if self.core.is_enterprise_edition() {
-                    (
-                        self.core.storage.metrics.clone(),
-                        self.core.storage.tracing.clone(),
-                    )
-                } else {
-                    (
-                        Store::build_metrics(&mut bootstrap)
-                            .await
-                            .unwrap_or_default(),
-                        Store::build_tracing(&mut bootstrap)
-                            .await
-                            .unwrap_or_default(),
-                    )
-                };
-                // SPDX-SnippetEnd
                 let storage = &self.core.storage;
                 let storage = Storage {
                     registry: storage.registry.clone(),
                     data: bootstrap.data_store.clone(),
                     blob: storage.blob.clone(),
                     search: storage.search.clone(),
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    metrics,
-                    #[cfg(feature = "enterprise")]
-                    tracing,
-                    // SPDX-SnippetEnd
                     memory: storage.memory.clone(),
                     coordinator: storage.coordinator.clone(),
                     directory: directory.default_directory,
@@ -171,13 +143,6 @@ impl Server {
 
                             // Update tracers
 
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            tracers.update(self.inner.shared_core.load().is_enterprise_edition());
-                            // SPDX-SnippetEnd
-                            #[cfg(not(feature = "enterprise"))]
                             tracers.update(false);
 
                             // Reload queue settings

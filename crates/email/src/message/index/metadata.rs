@@ -61,11 +61,6 @@ impl ArchivedMessageMetadata {
 impl IndexMessage for BatchBuilder {
     fn index_message(
         &mut self,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
         message: &mail_parser::Message<'_>,
         extra_headers: &ExtraHeaders,
         blob_hash: BlobHash,
@@ -79,12 +74,6 @@ impl IndexMessage for BatchBuilder {
         }
 
         let index_builder = ObjectIndexBuilder::<(), _>::new();
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let index_builder = index_builder.with_tenant_id(tenant_id);
-        // SPDX-SnippetEnd
         self.set(
             BlobOp::Link {
                 hash: blob_hash,

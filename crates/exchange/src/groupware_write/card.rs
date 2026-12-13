@@ -41,7 +41,7 @@ pub fn card_failure(err: CardWriteError) -> trc::Result<WriteFailure> {
 pub fn store_failure(err: trc::Error) -> trc::Result<WriteFailure> {
     match err.as_ref() {
         EventType::Limit(LimitEvent::Quota) => Ok(WriteFailure::Quota),
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         EventType::Limit(LimitEvent::TenantQuota) => Ok(WriteFailure::Quota),
         EventType::Store(StoreEvent::AssertValueFailed) => Ok(WriteFailure::Conflict),
         _ => Err(err),

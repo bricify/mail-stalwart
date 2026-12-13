@@ -168,19 +168,6 @@ impl<'x> RequestError<'x> {
         )
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn tenant_over_quota() -> Self {
-        RequestError::blank(
-            403,
-            "Tenant quota exceeded",
-            "Your organization has exceeded its quota.",
-        )
-    }
-    // SPDX-SnippetEnd
-
     pub fn too_many_requests() -> Self {
         RequestError::blank(
             429,

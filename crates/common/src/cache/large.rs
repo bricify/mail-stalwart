@@ -409,13 +409,6 @@ impl Caches {
             + self.directory_recipients.weight()
             + self.resources_large.resident_bytes();
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let total = total + self.tenants.weight();
-        // SPDX-SnippetEnd
-
         total
     }
 

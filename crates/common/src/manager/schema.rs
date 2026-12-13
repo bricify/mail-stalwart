@@ -13,9 +13,9 @@ use store::{
 };
 use trc::AddContext;
 
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 const OTHER_EDITION: &str = "AGPL3-only";
-#[cfg(not(feature = "enterprise"))]
+
 const OTHER_EDITION: &str = "AGPL3/SEL";
 
 impl Server {

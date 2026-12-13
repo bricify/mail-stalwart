@@ -31,14 +31,6 @@ use registry::schema::{
     prelude::UTCDateTime,
     structs::OAuthClient,
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use jmap::registry::mapping::principal::validate_tenant_quota;
-#[cfg(feature = "enterprise")]
-use registry::schema::enums::TenantStorageQuota;
-// SPDX-SnippetEnd
 use std::{future::Future, net::IpAddr};
 use store::{
     rand::{RngExt, distr::Alphanumeric, rng},
@@ -46,12 +38,6 @@ use store::{
     write::now,
 };
 use trc::{AddContext, AuthEvent};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use types::id::Id;
-// SPDX-SnippetEnd
 
 pub trait ClientRegistrationHandler: Sync + Send {
     fn handle_oauth_registration_request(
@@ -170,12 +156,6 @@ impl ClientRegistrationHandler for Server {
 
         let access_token = self.authenticate_headers(req, &session).await?.access_token;
         access_token.enforce_permission(Permission::SysOAuthClientCreate)?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = access_token.tenant_id();
-        // SPDX-SnippetEnd
 
         let mut scopes = Vec::new();
         for scope in request
@@ -219,12 +199,6 @@ impl ClientRegistrationHandler for Server {
             client_id: client_id.clone(),
             description: request.client_name.clone(),
             contacts: request.contacts.clone().into(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: tenant_id.map(|id| Id::new(id as u64)),
-            // SPDX-SnippetEnd
             redirect_uris: request.redirect_uris.clone().into(),
             logo: request.logo_uri.clone(),
             created_at: UTCDateTime::now(),
@@ -236,21 +210,6 @@ impl ClientRegistrationHandler for Server {
         if let Err((_, err)) = validate_oauth_client(&client, is_superuser(&access_token)) {
             return Ok(registration_error(err));
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if validate_tenant_quota(self, tenant_id, TenantStorageQuota::MaxOauthClients)
-            .await?
-            .is_err()
-        {
-            return Ok(registration_error(
-                ClientRegistrationError::invalid_client_metadata(
-                    "The tenant has reached its OAuth client quota.",
-                ),
-            ));
-        }
-        // SPDX-SnippetEnd
 
         let client_secret = rng()
             .sample_iter(Alphanumeric)

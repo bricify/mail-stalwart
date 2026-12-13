@@ -63,13 +63,6 @@ pub(crate) async fn queued_message_set(
     // Fail all create operations
     set.fail_all_create("Queued messages cannot be created");
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = set.access_token.tenant_id();
-    // SPDX-SnippetEnd
-
     // Process update operations
     let mut refresh_queues = QueueNames::default();
     'outer: for (id, value) in set.update.drain(..) {
@@ -79,15 +72,6 @@ pub(crate) async fn queued_message_set(
             continue;
         };
         let archived_message = archive.to_unarchived::<Message>()?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if tenant_id.is_some_and(|tenant_id| !archived_message.inner.has_tenant(tenant_id)) {
-            set.response.not_updated.append(id, SetError::not_found());
-            continue;
-        }
-        // SPDX-SnippetEnd
 
         // Process patches
         let mut message = map_message(archived_message.inner, queue_id);
@@ -263,16 +247,6 @@ pub(crate) async fn queued_message_set(
             continue;
         };
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if tenant_id.is_some_and(|tenant_id| !message.message.has_tenant(tenant_id)) {
-            set.response.not_destroyed.append(id, SetError::not_found());
-            continue;
-        }
-        // SPDX-SnippetEnd
-
         let prev_events = message.message.next_events();
         match message
             .remove_registry(set.server, prev_events, version)
@@ -304,13 +278,6 @@ pub(crate) async fn queued_message_get(
             .collect()
     };
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = get.access_token.tenant_id();
-    // SPDX-SnippetEnd
-
     for id in ids {
         let Some(message_archive) = get.server.read_message_archive(id.id()).await? else {
             if client_ids {
@@ -319,17 +286,6 @@ pub(crate) async fn queued_message_get(
             continue;
         };
         let message_in = message_archive.unarchive::<Message>()?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if tenant_id.is_some_and(|tenant_id| !message_in.has_tenant(tenant_id)) {
-            if client_ids {
-                get.not_found(id);
-            }
-            continue;
-        }
-        // SPDX-SnippetEnd
         get.insert(id, map_message(message_in, id.id()).into_value());
     }
 
@@ -346,13 +302,6 @@ pub(crate) async fn queued_message_query(
     let mut filter_from = None;
     let mut filter_to = None;
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = req.access_token.tenant_id();
-    // SPDX-SnippetEnd
-    #[cfg(not(feature = "enterprise"))]
     let tenant_id: Option<u32> = None;
 
     req.request
@@ -469,14 +418,6 @@ pub(crate) async fn queued_message_query(
         };
 
         match tenant_id {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Some(tenant_id) => {
-                iterate_tenant_messages(req.server, tenant_id, &mut collect).await?;
-            }
-            // SPDX-SnippetEnd
             _ => {
                 req.server
                     .store()
@@ -549,43 +490,6 @@ pub(crate) async fn queued_message_query(
         let count_total = response.response.total.is_some();
         let mut entries = Vec::new();
         match tenant_id {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Some(tenant_id) => {
-                iterate_tenant_messages(req.server, tenant_id, |key, value| {
-                    let message_ = <Archive<ArchiveBytes> as Deserialize>::deserialize(value)
-                        .add_context(|ctx| ctx.ctx(trc::Key::Key, key))?;
-                    let message = message_
-                        .unarchive::<queue::Message>()
-                        .add_context(|ctx| ctx.ctx(trc::Key::Key, key))?;
-                    let queue_id = key.deserialize_be_u64(0)?;
-                    let mut push = |queue_name| {
-                        if let Some(due) = message.next_event(Some(queue_name))
-                            && (due_from..=due_to).contains(&due)
-                        {
-                            entries.push((due, queue_id));
-                        }
-                    };
-                    if let Some(queue_name) = queue_name {
-                        push(queue_name);
-                    } else {
-                        for queue_name in message
-                            .recipients
-                            .iter()
-                            .filter_map(|rcpt| QueueName::from_bytes(rcpt.queue.as_slice()))
-                            .collect::<QueueNames>()
-                            .iter()
-                        {
-                            push(queue_name);
-                        }
-                    }
-                    Ok(true)
-                })
-                .await?;
-            }
-            // SPDX-SnippetEnd
             _ => {
                 if let Some(queue_name) = queue_name {
                     let mut iterate = IterateParams::new(
@@ -685,49 +589,6 @@ fn queue_event_key(queue_name: QueueName, due: u64, queue_id: u64) -> ValueKey<V
         },
     )))
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-async fn iterate_tenant_messages(
-    server: &Server,
-    tenant_id: u32,
-    cb: impl for<'x> FnMut(&'x [u8], &'x [u8]) -> trc::Result<bool> + Sync + Send,
-) -> trc::Result<()> {
-    let tenant_key = |queue_id| {
-        ValueKey::from(ValueClass::Queue(QueueClass::TenantMessage {
-            tenant_id,
-            queue_id,
-        }))
-    };
-    let mut messages = Vec::new();
-    server
-        .store()
-        .iterate(
-            IterateParams::new(tenant_key(0), tenant_key(u64::MAX)).no_values(),
-            |key, _| {
-                let key = ValueKey::from(ValueClass::Queue(QueueClass::Message(
-                    store::write::QueueEvent::deserialize(key)?.queue_id,
-                )));
-                messages.push(IterateParams::new(key.clone(), key));
-                Ok(true)
-            },
-        )
-        .await
-        .caused_by(trc::location!())?;
-
-    if messages.is_empty() {
-        Ok(())
-    } else {
-        server
-            .store()
-            .iterate_many(messages, cb)
-            .await
-            .caused_by(trc::location!())
-    }
-}
-// SPDX-SnippetEnd
 
 fn map_message(message_in: &ArchivedMessage, queue_id: u64) -> QueuedMessage {
     let mut message_out = QueuedMessage {

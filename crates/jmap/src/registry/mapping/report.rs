@@ -115,12 +115,6 @@ pub(crate) async fn report_set(
     }
 
     // Process reports to destroy
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = set.access_token.tenant_id().map(Id::from);
-    // SPDX-SnippetEnd
     let mut closed = Vec::new();
     for id in set.destroy.drain(..) {
         let item_id = id.id();
@@ -130,14 +124,6 @@ pub(crate) async fn report_set(
             .store()
             .get_value::<Object>(ValueKey::from(key.clone()))
             .await?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let report = report.filter(|report| {
-            !set.is_tenant_filtered || report.inner.member_tenant_id() == tenant_id
-        });
-        // SPDX-SnippetEnd
         if let Some(report) = report {
             match &report.inner {
                 ObjectInner::DmarcExternalReport(report) => {
@@ -193,17 +179,7 @@ pub(crate) async fn report_get(
 ) -> trc::Result<RegistryGetResponse<'_>> {
     let object_id = get.object_type.to_id();
     let external_query = RegistryQuery::new(get.object_type);
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let external_query = if get.is_tenant_filtered {
-        external_query.with_tenant(get.access_token.tenant_id())
-    } else {
-        external_query.greater_than(Property::ExpiresAt, 0u64)
-    };
-    // SPDX-SnippetEnd
-    #[cfg(not(feature = "enterprise"))]
+
     let external_query = external_query.greater_than(Property::ExpiresAt, 0u64);
     let ids = if let Some(ids) = get.ids.take() {
         ids
@@ -232,12 +208,6 @@ pub(crate) async fn report_get(
             .await?
     };
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = get.access_token.tenant_id().map(Id::from);
-    // SPDX-SnippetEnd
     for id in ids {
         let report = get
             .server
@@ -247,14 +217,6 @@ pub(crate) async fn report_get(
                 item_id: id.id(),
             })))
             .await?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let report = report.filter(|report| {
-            !get.is_tenant_filtered || report.inner.member_tenant_id() == tenant_id
-        });
-        // SPDX-SnippetEnd
         if let Some(mut report) = report {
             match &mut report.inner {
                 ObjectInner::DmarcInternalReport(report) => {
@@ -278,14 +240,6 @@ pub(crate) async fn report_query(
     mut req: RegistryQueryResponse<'_>,
 ) -> trc::Result<QueryResponseBuilder> {
     let mut query = store::registry::RegistryQuery::new(req.object_type);
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    {
-        query = query.with_tenant(req.access_token.tenant_id());
-    }
-    // SPDX-SnippetEnd
     let is_internal = matches!(
         req.object_type,
         ObjectType::DmarcInternalReport | ObjectType::TlsInternalReport
@@ -324,23 +278,6 @@ pub(crate) async fn report_query(
                     false
                 }
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Property::MemberTenantId if !is_internal => {
-                if req.access_token.tenant_id().is_none()
-                    && let Some(id) = value.as_str().and_then(|s| Id::from_str(s).ok())
-                {
-                    query
-                        .filters
-                        .push(RegistryFilter::equal(property, id.id(), false));
-                    true
-                } else {
-                    false
-                }
-            }
-            // SPDX-SnippetEnd
             Property::TotalFailedSessions | Property::TotalSuccessfulSessions if !is_internal => {
                 if let Some(value) = value.as_u64() {
                     query.filters.push(store::registry::RegistryFilter {

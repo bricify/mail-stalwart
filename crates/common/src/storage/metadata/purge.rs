@@ -184,15 +184,7 @@ impl Server {
             );
             batch.with_account_id(viewer_id);
             decrement_containers(&mut batch, MetadataClass::Owner { owner: owner_id }, count);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            if let Some(account) = &account {
-                add_quota(&mut batch, account.id_tenant, -total);
-            }
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
+
             if account.is_some() {
                 add_quota(&mut batch, -total);
             }

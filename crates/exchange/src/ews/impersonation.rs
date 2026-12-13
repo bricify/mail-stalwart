@@ -29,7 +29,7 @@ enum Refusal {
     Sid,
     NoMailbox,
     Denied,
-    #[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+    #[allow(dead_code)]
     UserDenied,
 }
 
@@ -82,17 +82,6 @@ pub(crate) async fn impersonate(
     };
     let effective = AccessToken::new_maybe_invalid(server.access_token(account_id).await?)
         .with_token_scope(caller.token_scope());
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    if caller
-        .tenant_id()
-        .is_some_and(|tenant_id| effective.tenant_id() != Some(tenant_id))
-    {
-        return Ok(Err(request.refuse(Refusal::UserDenied)));
-    }
-    // SPDX-SnippetEnd
     trc::event!(
         Auth(trc::AuthEvent::Success),
         AccountName = CompactString::from(requested),

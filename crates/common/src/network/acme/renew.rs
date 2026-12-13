@@ -11,12 +11,6 @@ use crate::{
         AcmeDnsParameters, AcmeError, AcmeResult, ParsedCert, directory::AcmeRequestBuilder,
     },
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::network::acme::order::is_within_domain;
-// SPDX-SnippetEnd
 use compact_str::ToCompactString;
 use registry::{
     schema::{
@@ -116,21 +110,6 @@ impl Server {
             &domain.name,
             &cert.subject_alternative_names.into_inner(),
         );
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if domain.member_tenant_id.is_some()
-            && let Some(name) = domains
-                .iter()
-                .find(|name| !is_within_domain(name, &domain.name, domain.aliases.as_slice()))
-        {
-            return Err(AcmeError::Invalid(format!(
-                "Tenant domain {} cannot request a certificate for {name}",
-                domain.name
-            )));
-        }
-        // SPDX-SnippetEnd
 
         if let Some(renew_at) = self
             .acme_certificate_renewal_due(&domains, renew_before, now())

@@ -173,12 +173,6 @@ fn sample_queued_messages(blob_hashes: Vec<BlobHash>) -> Vec<Message> {
             ],
             received_from_ip: std::net::IpAddr::V4(Ipv4Addr::new(192, 168, 1, 10)),
             received_via_port: 25,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_ids: Default::default(),
-            // SPDX-SnippetEnd
             flags: FROM_AUTHENTICATED,
             env_id: Some("env-001".into()),
             priority: 0,
@@ -218,12 +212,6 @@ fn sample_queued_messages(blob_hashes: Vec<BlobHash>) -> Vec<Message> {
             }],
             received_from_ip: std::net::IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)),
             received_via_port: 587,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_ids: Default::default(),
-            // SPDX-SnippetEnd
             flags: FROM_DSN,
             env_id: None,
             priority: -5,
@@ -256,12 +244,6 @@ fn sample_queued_messages(blob_hashes: Vec<BlobHash>) -> Vec<Message> {
             }],
             received_from_ip: std::net::IpAddr::V4(Ipv4Addr::new(172, 16, 0, 5)),
             received_via_port: 465,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_ids: Default::default(),
-            // SPDX-SnippetEnd
             flags: FROM_REPORT | FROM_AUTHENTICATED,
             env_id: Some("env-report-99".into()),
             priority: 10,
@@ -689,12 +671,6 @@ fn sample_tls_external_reports() -> Vec<TlsExternalReport> {
         TlsExternalReport {
             expires_at: future,
             from: "tls-reports@bigprovider.com".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: TlsReport {
                 contact_info: Some("postmaster@bigprovider.com".to_string()),
@@ -760,12 +736,6 @@ fn sample_tls_external_reports() -> Vec<TlsExternalReport> {
         TlsExternalReport {
             expires_at: future,
             from: "noreply@securemail.org".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: TlsReport {
                 contact_info: None,
@@ -855,12 +825,6 @@ fn sample_tls_external_reports() -> Vec<TlsExternalReport> {
         TlsExternalReport {
             expires_at: future,
             from: "reports@mailhoster.net".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: TlsReport {
                 contact_info: Some("abuse@mailhoster.net".to_string()),
@@ -956,12 +920,6 @@ fn sample_dmarc_external_reports() -> Vec<DmarcExternalReport> {
         DmarcExternalReport {
             expires_at: future,
             from: "noreply-dmarc@google.com".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: DmarcReport {
                 date_range_start: days_ago(1),
@@ -1070,12 +1028,6 @@ fn sample_dmarc_external_reports() -> Vec<DmarcExternalReport> {
         DmarcExternalReport {
             expires_at: future,
             from: "dmarc@yahoo.com".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: DmarcReport {
                 date_range_start: days_ago(1),
@@ -1196,12 +1148,6 @@ fn sample_dmarc_external_reports() -> Vec<DmarcExternalReport> {
         DmarcExternalReport {
             expires_at: future,
             from: "dmarc-noreply@microsoft.com".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: DmarcReport {
                 date_range_start: days_ago(1),
@@ -1319,12 +1265,6 @@ fn sample_arf_external_reports() -> Vec<ArfExternalReport> {
         ArfExternalReport {
             expires_at: future,
             from: "fbl@isp-provider.com".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: ArfFeedbackReport {
                 arrival_date: Some(days_ago(1)),
@@ -1368,12 +1308,6 @@ fn sample_arf_external_reports() -> Vec<ArfExternalReport> {
         ArfExternalReport {
             expires_at: future,
             from: "authfail@receiver.org".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: ArfFeedbackReport {
                 arrival_date: Some(days_ago(2)),
@@ -1418,12 +1352,6 @@ fn sample_arf_external_reports() -> Vec<ArfExternalReport> {
         ArfExternalReport {
             expires_at: future,
             from: "reports@antiphish.net".to_string(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            member_tenant_id: None,
-            // SPDX-SnippetEnd
             received_at: now(),
             report: ArfFeedbackReport {
                 arrival_date: Some(days_ago(3)),

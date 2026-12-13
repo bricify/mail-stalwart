@@ -131,14 +131,6 @@ impl Server {
     }
 
     fn registered_client(&self, client: Box<OAuthClient>) -> ResolvedClient {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if client.member_tenant_id.is_some() {
-            return ResolvedClient::Registered(client);
-        }
-        // SPDX-SnippetEnd
         if self
             .inner
             .data
@@ -342,35 +334,11 @@ impl ResolvedClient {
 
     pub fn is_verified(&self) -> bool {
         match self {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ResolvedClient::Registered(client) => client.member_tenant_id.is_none(),
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
             ResolvedClient::Registered(_) => true,
             ResolvedClient::RegisteredApplication(_) | ResolvedClient::Application(_) => true,
             ResolvedClient::Stateless(_) | ResolvedClient::Cimd(_) => false,
         }
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn allows_tenant(&self, tenant_id: Option<u32>) -> bool {
-        match self {
-            ResolvedClient::Registered(client) => client
-                .member_tenant_id
-                .is_none_or(|owner| tenant_id == Some(owner.document_id())),
-            ResolvedClient::Stateless(_)
-            | ResolvedClient::RegisteredApplication(_)
-            | ResolvedClient::Application(_)
-            | ResolvedClient::Cimd(_) => true,
-        }
-    }
-    // SPDX-SnippetEnd
 
     pub fn display_name(&self) -> Option<&str> {
         match self {

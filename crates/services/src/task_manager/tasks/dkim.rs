@@ -242,12 +242,6 @@ async fn dkim_management(
                 let signature = Dkim1Signature {
                     stage: DkimRotationStage::Active,
                     domain_id: task.domain_id,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    member_tenant_id: domain.member_tenant_id,
-                    // SPDX-SnippetEnd
                     selector: selector.clone(),
                     private_key,
                     created_at: Default::default(),
@@ -274,12 +268,6 @@ async fn dkim_management(
                 let signature = Dkim2Signature {
                     stage: DkimRotationStage::Active,
                     domain_id: task.domain_id,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    member_tenant_id: domain.member_tenant_id,
-                    // SPDX-SnippetEnd
                     selector: selector.clone(),
                     private_key,
                     created_at: Default::default(),

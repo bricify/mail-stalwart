@@ -42,7 +42,5 @@ compact_str = "0.10.0"
 
 [features]
 exchange = ["dep:exchange", "common/exchange"]
-enterprise = ["store/enterprise", "common/enterprise", "coordinator/enterprise", "utils/enterprise", "trc/enterprise", "email/enterprise", "exchange?/enterprise", "smtp/enterprise", "groupware/enterprise", "spam-filter/enterprise", "jmap_proto/enterprise", "registry/enterprise"]
-
 [lints]
 workspace = true

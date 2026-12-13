@@ -22,8 +22,6 @@ itoa = "1"
 
 [features]
 dev_mode = []
-enterprise = []
-
 [dev-dependencies]
 
 [lints]

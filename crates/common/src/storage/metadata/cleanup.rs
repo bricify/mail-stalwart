@@ -25,22 +25,10 @@ use types::{
 #[derive(Debug)]
 pub struct ContainerCleanup {
     collection: Collection,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
     entries: StoredEntries,
 }
 
 struct QuotaRefund {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
     bytes: i64,
 }
 
@@ -48,12 +36,6 @@ impl ContainerCleanup {
     pub fn empty(collection: Collection) -> Self {
         ContainerCleanup {
             collection,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id: None,
-            // SPDX-SnippetEnd
             entries: StoredEntries::default(),
         }
     }
@@ -80,13 +62,7 @@ impl ContainerCleanup {
         batch
             .with_account_id(account_id)
             .with_collection(self.collection);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        entry.release(batch, self.tenant_id);
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         entry.release(batch);
         true
     }
@@ -127,7 +103,7 @@ impl Server {
         .await
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn container_cleanup(
         &self,
         changed_by: ChangedBy,
@@ -135,29 +111,13 @@ impl Server {
         collection: Collection,
         entries: StoredEntries,
     ) -> trc::Result<ContainerCleanup> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = if entries.is_empty() {
-            None
-        } else {
-            self.owner_tenant(changed_by, account_id).await?
-        };
-        // SPDX-SnippetEnd
         Ok(ContainerCleanup {
             collection,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id,
-            // SPDX-SnippetEnd
             entries,
         })
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub async fn release_or_read(
         &self,
         cleanup: &ContainerCleanup,
@@ -170,12 +130,6 @@ impl Server {
         if cleanup.release(batch, account_id, document_id) || kinds.is_empty() {
             return Ok(());
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = self.owner_tenant(changed_by, account_id).await?;
-        // SPDX-SnippetEnd
         if let Some(entry) = self
             .stored_entry(
                 account_id,
@@ -190,38 +144,12 @@ impl Server {
             batch
                 .with_account_id(account_id)
                 .with_collection(cleanup.collection);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            entry.release(batch, tenant_id);
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
+
             entry.release(batch);
             cursor.restore(batch);
         }
         Ok(())
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    async fn owner_tenant(
-        &self,
-        changed_by: ChangedBy,
-        account_id: u32,
-    ) -> trc::Result<Option<u32>> {
-        if changed_by.account_id == account_id {
-            Ok(changed_by.tenant_id)
-        } else {
-            self.account(account_id)
-                .await
-                .caused_by(trc::location!())
-                .map(|account| account.id_tenant)
-        }
-    }
-    // SPDX-SnippetEnd
 
     pub async fn destroy_viewer_metadata(&self, viewer_id: u32) -> trc::Result<()> {
         let owners = self.metadata_owners(viewer_id).await?;
@@ -318,22 +246,7 @@ impl Server {
                 .ok()
                 .and_then(|position| usage.get(position))
                 .map_or(0, |(_, bytes)| *bytes);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            let refund = if bytes != 0 {
-                self.try_account(viewer_id)
-                    .await?
-                    .map(|account| QuotaRefund {
-                        tenant_id: account.id_tenant,
-                        bytes,
-                    })
-            } else {
-                None
-            };
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
+
             let refund = if bytes != 0 {
                 self.try_account(viewer_id)
                     .await?
@@ -406,13 +319,6 @@ fn release_viewer(
     };
     batch.with_account_id(viewer_id);
     if let Some(refund) = refund {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        add_quota(batch, refund.tenant_id, -refund.bytes);
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         add_quota(batch, -refund.bytes);
     }
     for link in links {

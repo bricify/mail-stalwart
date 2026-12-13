@@ -10,17 +10,6 @@ pub mod public;
 pub mod text;
 
 use crate::Server;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::enterprise::brand::{BrandFields, BrandStyle};
-#[cfg(feature = "enterprise")]
-use registry::schema::{
-    enums::{BrandField, BrandFieldAccess},
-    structs::{ManagedBrand, Tenant},
-};
-// SPDX-SnippetEnd
 use ahash::AHashMap;
 use registry::schema::{
     enums::Locale,
@@ -84,14 +73,6 @@ pub struct ResolvedBrand {
     texts: LevelTexts,
     links: Arc<[PublicLink]>,
     parent: Option<Arc<ResolvedBrand>>,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    locked_below: BrandFields,
-    #[cfg(feature = "enterprise")]
-    style: BrandStyle,
-    // SPDX-SnippetEnd
 }
 
 pub(crate) struct LevelTexts {
@@ -103,23 +84,11 @@ pub struct BrandLevel {
     pub key: BrandKey,
     pub tenant_id: Option<u32>,
     pub brand: Brand,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub field_access: VecMap<BrandField, BrandFieldAccess>,
-    // SPDX-SnippetEnd
     pub policy: OutboundPolicy,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct TextAccess {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    display_name: bool,
-    // SPDX-SnippetEnd
     footer_text: bool,
     cookie_notice: bool,
     links: bool,
@@ -150,37 +119,7 @@ impl BrandLevel {
         BrandLevel {
             key: BrandKey::Global,
             tenant_id: None,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            field_access: branding.field_access,
-            // SPDX-SnippetEnd
             brand: Brand {
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                display_name: branding.display_name,
-                #[cfg(feature = "enterprise")]
-                logo: branding.logo,
-                #[cfg(feature = "enterprise")]
-                logo_dark: branding.logo_dark,
-                #[cfg(feature = "enterprise")]
-                icon: branding.icon,
-                #[cfg(feature = "enterprise")]
-                accent_color: branding.accent_color,
-                #[cfg(feature = "enterprise")]
-                accent_color_dark: branding.accent_color_dark,
-                #[cfg(feature = "enterprise")]
-                font: branding.font,
-                #[cfg(feature = "enterprise")]
-                corners: branding.corners,
-                #[cfg(feature = "enterprise")]
-                color_scheme: branding.color_scheme,
-                #[cfg(feature = "enterprise")]
-                hide_powered_by: branding.hide_powered_by,
-                // SPDX-SnippetEnd
                 footer_text: branding.footer_text,
                 links: branding.links,
                 cookie_notice: branding.cookie_notice,
@@ -189,50 +128,7 @@ impl BrandLevel {
             policy: OutboundPolicy::Trusted,
         }
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn tenant(tenant_id: u32, managed: ManagedBrand) -> Self {
-        let (brand, field_access) = split_managed_brand(managed);
-        BrandLevel {
-            key: BrandKey::Tenant(tenant_id),
-            tenant_id: Some(tenant_id),
-            brand,
-            field_access,
-            policy: OutboundPolicy::PublicOnly,
-        }
-    }
-    // SPDX-SnippetEnd
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-pub fn split_managed_brand(managed: ManagedBrand) -> (Brand, VecMap<BrandField, BrandFieldAccess>) {
-    (
-        Brand {
-            display_name: managed.display_name,
-            logo: managed.logo,
-            logo_dark: managed.logo_dark,
-            icon: managed.icon,
-            accent_color: managed.accent_color,
-            accent_color_dark: managed.accent_color_dark,
-            font: managed.font,
-            corners: managed.corners,
-            color_scheme: managed.color_scheme,
-            hide_powered_by: managed.hide_powered_by,
-            footer_text: managed.footer_text,
-            links: managed.links,
-            cookie_notice: managed.cookie_notice,
-            translations: managed.translations,
-        },
-        managed.field_access,
-    )
-}
-// SPDX-SnippetEnd
 
 impl ResolvedBrand {
     pub fn resolve(
@@ -244,45 +140,9 @@ impl ResolvedBrand {
             key,
             tenant_id,
             brand,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            field_access,
-            // SPDX-SnippetEnd
             policy,
         } = level;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let (access, locked_below, style) = {
-            let locked = parent
-                .as_ref()
-                .map_or(BrandFields::default(), |parent| parent.locked_below);
-            let ignored = locked.ignored(is_enterprise);
-            let locked_below = if is_enterprise {
-                locked.with_locks(&field_access)
-            } else {
-                locked
-            };
-            let style = BrandStyle::resolve(
-                &brand,
-                parent.as_deref().map(|parent| &parent.style),
-                ignored,
-                policy,
-                key,
-            );
-            let access = TextAccess {
-                display_name: !ignored.contains(BrandField::DisplayName),
-                footer_text: !ignored.contains(BrandField::FooterText),
-                cookie_notice: !ignored.contains(BrandField::CookieNotice),
-                links: !ignored.contains(BrandField::Links),
-            };
-            (access, locked_below, style)
-        };
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         let (access, _) = (
             TextAccess {
                 footer_text: true,
@@ -301,12 +161,6 @@ impl ResolvedBrand {
         };
 
         let mut plain = BrandText {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            display_name: brand.display_name,
-            // SPDX-SnippetEnd
             footer_text: brand.footer_text,
             cookie_notice: brand.cookie_notice,
         };
@@ -336,14 +190,6 @@ impl ResolvedBrand {
             texts,
             links,
             parent,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            locked_below,
-            #[cfg(feature = "enterprise")]
-            style,
-            // SPDX-SnippetEnd
         }
     }
 
@@ -359,28 +205,7 @@ impl ResolvedBrand {
         self.is_enterprise
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn style(&self) -> &BrandStyle {
-        &self.style
-    }
-
-    #[cfg(feature = "enterprise")]
-    pub fn locked_below(&self) -> BrandFields {
-        self.locked_below
-    }
-    // SPDX-SnippetEnd
-
     pub fn hide_powered_by(&self) -> bool {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        return self.style.hide_powered_by;
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         false
     }
 
@@ -391,12 +216,6 @@ impl ResolvedBrand {
 
 impl LevelTexts {
     fn filter(text: &mut BrandText, access: TextAccess) -> bool {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        retain_text(&mut text.display_name, access.display_name);
-        // SPDX-SnippetEnd
         retain_text(&mut text.footer_text, access.footer_text);
         retain_text(&mut text.cookie_notice, access.cookie_notice);
         !is_empty_text(text)
@@ -408,14 +227,6 @@ impl LevelTexts {
 }
 
 fn is_empty_text(text: &BrandText) -> bool {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    if text.display_name.is_some() {
-        return false;
-    }
-    // SPDX-SnippetEnd
     text.footer_text.is_none() && text.cookie_notice.is_none()
 }
 
@@ -453,14 +264,6 @@ impl Server {
                 if let Some(address) = account.addresses.first() {
                     return Ok(BrandKey::Domain(address.domain_id));
                 }
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if let Some(tenant_id) = account.id_tenant {
-                    return Ok(BrandKey::Tenant(tenant_id));
-                }
-                // SPDX-SnippetEnd
                 Ok(BrandKey::Global)
             }
             BrandScope::Global => Ok(BrandKey::Global),
@@ -521,22 +324,7 @@ impl Server {
                 else {
                     return Ok(global);
                 };
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                let tenant_id = domain.member_tenant_id.map(|id| id.document_id());
-                #[cfg(feature = "enterprise")]
-                let (parent, policy) = match tenant_id {
-                    Some(tenant_id) => (
-                        self.tenant_brand(tenant_id, global, is_enterprise, generation)
-                            .await?,
-                        OutboundPolicy::PublicOnly,
-                    ),
-                    None => (global, OutboundPolicy::Trusted),
-                };
-                // SPDX-SnippetEnd
-                #[cfg(not(feature = "enterprise"))]
+
                 let (tenant_id, parent, policy) = (None, global, OutboundPolicy::Trusted);
 
                 Ok(self.cache_brand(
@@ -545,12 +333,6 @@ impl Server {
                             key,
                             tenant_id,
                             brand: domain.branding,
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            field_access: VecMap::new(),
-                            // SPDX-SnippetEnd
                             policy,
                         },
                         Some(parent),
@@ -569,32 +351,6 @@ impl Server {
         is_enterprise: bool,
         generation: u64,
     ) -> trc::Result<Arc<ResolvedBrand>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        {
-            let key = BrandKey::Tenant(tenant_id);
-            if let Ok(brand) = self.cached_brand(key, is_enterprise) {
-                return Ok(brand);
-            }
-            if let Some(tenant) = self
-                .registry()
-                .object::<Tenant>(tenant_id.into())
-                .await
-                .caused_by(trc::location!())?
-            {
-                return Ok(self.cache_brand(
-                    ResolvedBrand::resolve(
-                        BrandLevel::tenant(tenant_id, tenant.branding),
-                        Some(global),
-                        is_enterprise,
-                    ),
-                    generation,
-                ));
-            }
-        }
-        // SPDX-SnippetEnd
         let _ = (tenant_id, is_enterprise, generation);
         Ok(global)
     }
@@ -610,13 +366,6 @@ impl Server {
     }
 
     fn brand_edition(&self) -> bool {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        return self.is_enterprise_edition();
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         false
     }
 }

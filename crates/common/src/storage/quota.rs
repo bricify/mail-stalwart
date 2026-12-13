@@ -6,14 +6,6 @@
 
 use crate::{Server, auth::AccountCache, storage::ObjectQuota};
 use registry::{schema::enums::StorageQuota, types::EnumImpl};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::storage::TenantQuota;
-#[cfg(feature = "enterprise")]
-use registry::schema::enums::TenantStorageQuota;
-// SPDX-SnippetEnd
 use store::{
     ValueKey,
     write::{AccountCounter, BatchBuilder, ValueClass},
@@ -34,19 +26,6 @@ impl Server {
             .await
             .add_context(|err| err.caused_by(trc::location!()).account_id(account_id))
     }
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub async fn get_used_quota_tenant(&self, tenant_id: u32) -> trc::Result<i64> {
-        self.core
-            .storage
-            .data
-            .get_counter(ValueKey::from(ValueClass::TenantQuota(tenant_id)))
-            .await
-            .add_context(|err| err.caused_by(trc::location!()))
-    }
-    // SPDX-SnippetEnd
 
     pub async fn has_available_quota(
         &self,
@@ -64,45 +43,8 @@ impl Server {
             }
         }
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        self.has_available_tenant_quota(account, item_size).await?;
-        // SPDX-SnippetEnd
-
         Ok(())
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub async fn has_available_tenant_quota(
-        &self,
-        account: &AccountCache,
-        item_size: u64,
-    ) -> trc::Result<()> {
-        if self.core.is_enterprise_edition()
-            && let Some(tenant_id) = account.id_tenant
-        {
-            let tenant = self.tenant(tenant_id).await.caused_by(trc::location!())?;
-
-            if tenant.quota_disk != 0 {
-                let used_quota = self.get_used_quota_tenant(tenant_id).await?.max(0) as u64;
-
-                if used_quota + item_size > tenant.quota_disk {
-                    return Err(trc::LimitEvent::TenantQuota
-                        .into_err()
-                        .ctx(trc::Key::Limit, tenant.quota_disk)
-                        .ctx(trc::Key::Used, used_quota));
-                }
-            }
-        }
-
-        Ok(())
-    }
-    // SPDX-SnippetEnd
 
     pub fn limit_disk_quota(&self, batch: &mut BatchBuilder, account: &AccountCache) {
         if account.quota_disk != 0 {
@@ -146,51 +88,8 @@ impl Server {
             );
         }
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        self.limit_tenant_budget(account, &mut budget).await?;
-        // SPDX-SnippetEnd
         Ok(budget)
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub async fn tenant_quota_budget(
-        &self,
-        account: &AccountCache,
-    ) -> trc::Result<DiskQuotaBudget> {
-        let mut budget = DiskQuotaBudget::unlimited();
-        self.limit_tenant_budget(account, &mut budget).await?;
-        Ok(budget)
-    }
-
-    #[cfg(feature = "enterprise")]
-    async fn limit_tenant_budget(
-        &self,
-        account: &AccountCache,
-        budget: &mut DiskQuotaBudget,
-    ) -> trc::Result<()> {
-        if self.core.is_enterprise_edition()
-            && let Some(tenant_id) = account.id_tenant
-        {
-            let tenant = self.tenant(tenant_id).await.caused_by(trc::location!())?;
-
-            if tenant.quota_disk != 0 {
-                let used_quota = self.get_used_quota_tenant(tenant_id).await?.max(0) as u64;
-                budget.limit_to(
-                    tenant.quota_disk.saturating_sub(used_quota),
-                    trc::LimitEvent::TenantQuota,
-                );
-            }
-        }
-
-        Ok(())
-    }
-    // SPDX-SnippetEnd
 
     #[inline(always)]
     pub fn object_quota(&self, user_quotas: Option<&ObjectQuota>, object: StorageQuota) -> u32 {
@@ -340,39 +239,12 @@ impl ObjectQuota {
     }
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-impl TenantQuota {
-    #[inline(always)]
-    pub fn set(&mut self, item: TenantStorageQuota, max: u32) {
-        self.0[item as usize] = max;
-    }
-
-    #[inline(always)]
-    pub fn get(&self, item: TenantStorageQuota) -> u32 {
-        self.0[item as usize]
-    }
-}
-// SPDX-SnippetEnd
-
 impl Default for ObjectQuota {
     fn default() -> Self {
         Self([u32::MAX; StorageQuota::COUNT])
     }
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-impl Default for TenantQuota {
-    fn default() -> Self {
-        Self([u32::MAX; TenantStorageQuota::COUNT - 1])
-    }
-}
-// SPDX-SnippetEnd
 
 #[cfg(all(test, stalwart_tests))]
 #[rustfmt::skip]

@@ -70,19 +70,6 @@ struct PublicResolver;
 pub static TEST_HTTPS_ORIGIN: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
 
 impl OutboundPolicy {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn for_tenant<T>(tenant_id: Option<T>) -> Self {
-        if tenant_id.is_some() {
-            OutboundPolicy::PublicOnly
-        } else {
-            OutboundPolicy::Trusted
-        }
-    }
-    // SPDX-SnippetEnd
-
     pub fn parse_url(self, url: &str) -> Result<Url, OutboundError> {
         let url = Url::parse(url).map_err(|_| OutboundError::InvalidUrl)?;
         self.check_url(&url).map(|_| url)

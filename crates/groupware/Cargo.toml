@@ -31,8 +31,6 @@ icu_datetime = "~2.4"
 icu_calendar = "~2.4"
 
 [features]
-enterprise = ["utils/enterprise", "store/enterprise", "common/enterprise", "trc/enterprise", "registry/enterprise"]
-
 [dev-dependencies]
 
 [lints]

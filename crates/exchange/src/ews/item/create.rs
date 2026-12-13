@@ -886,7 +886,7 @@ fn copy_trouble(details: String) {
 pub(super) fn ingest_error(err: trc::Error) -> trc::Result<ItemError> {
     match err.as_ref() {
         trc::EventType::Limit(trc::LimitEvent::Quota) => Ok(ItemError::Quota),
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         trc::EventType::Limit(trc::LimitEvent::TenantQuota) => Ok(ItemError::Quota),
         trc::EventType::Limit(trc::LimitEvent::SizeRequest) => Ok(ItemError::TooLarge),
         trc::EventType::MessageIngest(trc::MessageIngestEvent::Error) => Ok(ItemError::Unparsable),

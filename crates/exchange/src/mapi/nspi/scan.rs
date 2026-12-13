@@ -65,7 +65,7 @@ pub struct DirectoryScan {
     accounts: IntoIter,
     lists: Take<IntoIter>,
     remaining: usize,
-    #[cfg(feature = "enterprise")]
+    #[cfg(any())]
     tenant_id: Option<u32>,
     addresses: String,
 }
@@ -133,7 +133,7 @@ impl DirectoryScan {
             remaining,
             accounts: accounts.into_iter(),
             lists: lists.into_iter().take(lists_budget),
-            #[cfg(feature = "enterprise")]
+            #[cfg(any())]
             tenant_id: access_token.tenant_id(),
             addresses: String::new(),
         })
@@ -149,17 +149,6 @@ impl DirectoryScan {
             let Some(account) = server.try_account(id).await? else {
                 continue;
             };
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            if self
-                .tenant_id
-                .is_some_and(|tenant_id| account.tenant_id() != Some(tenant_id))
-            {
-                continue;
-            }
-            // SPDX-SnippetEnd
             if !addresses(server, &account.addresses, detail, &mut self.addresses).await? {
                 continue;
             }
@@ -172,17 +161,6 @@ impl DirectoryScan {
             let Some((list, _list_tenant)) = load_list(server, id).await? else {
                 continue;
             };
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            if self
-                .tenant_id
-                .is_some_and(|tenant_id| _list_tenant != Some(tenant_id))
-            {
-                continue;
-            }
-            // SPDX-SnippetEnd
             if !addresses(server, &list.addresses, detail, &mut self.addresses).await? {
                 continue;
             }
@@ -216,13 +194,6 @@ async fn query(
     access_token: &AccessToken,
     query: RegistryQuery,
 ) -> trc::Result<RoaringBitmap> {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let query = query.with_tenant(access_token.tenant_id());
-    // SPDX-SnippetEnd
-    #[cfg(not(feature = "enterprise"))]
     let _ = access_token;
     server
         .registry()
@@ -271,17 +242,6 @@ async fn visible_list(
     let Some((list, _list_tenant)) = load_list(server, list_id).await? else {
         return Ok(None);
     };
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    if access_token
-        .tenant_id()
-        .is_some_and(|tenant_id| _list_tenant != Some(tenant_id))
-    {
-        return Ok(None);
-    }
-    // SPDX-SnippetEnd
     if !addresses(server, &list.addresses, Detail::Key, &mut String::new()).await? {
         return Ok(None);
     }
@@ -300,13 +260,7 @@ async fn load_list(
     else {
         return Ok(None);
     };
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let tenant_id = list.member_tenant_id.map(|id| id.document_id());
-    // SPDX-SnippetEnd
-    #[cfg(not(feature = "enterprise"))]
+
     let tenant_id = None;
     let addresses = once(EmailAddress {
         local_part: list.name.into(),
@@ -345,17 +299,6 @@ pub async fn visible_key(
     let Some(account) = server.try_account(account_id).await? else {
         return Ok(None);
     };
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    if access_token
-        .tenant_id()
-        .is_some_and(|tenant_id| account.tenant_id() != Some(tenant_id))
-    {
-        return Ok(None);
-    }
-    // SPDX-SnippetEnd
     if !addresses(server, &account.addresses, Detail::Key, &mut String::new()).await? {
         return Ok(None);
     }

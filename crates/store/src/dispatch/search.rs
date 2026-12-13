@@ -149,14 +149,6 @@ impl SearchStore {
         match self {
             #[cfg(feature = "postgres")]
             SearchStore::PostgreSQL(_) => true,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", feature = "postgres"))]
-            SearchStore::SQLReadReplica(store) => {
-                matches!(store.primary_store(), Store::PostgreSQL(_))
-            }
-            // SPDX-SnippetEnd
             _ => false,
         }
     }
@@ -167,18 +159,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(_) => true,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(_) => true,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => match store.primary_store() {
-                #[cfg(feature = "postgres")]
-                Store::PostgreSQL(_) => true,
-                #[cfg(feature = "mysql")]
-                Store::MySQL(_) => true,
-                _ => false,
-            },
-            // SPDX-SnippetEnd
             _ => false,
         }
     }
@@ -225,20 +205,6 @@ impl SearchStore {
             }
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.filter_candidates(index, filters, candidates).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => match store.primary_store() {
-                #[cfg(feature = "postgres")]
-                Store::PostgreSQL(store) => {
-                    store.filter_candidates(index, filters, candidates).await
-                }
-                #[cfg(feature = "mysql")]
-                Store::MySQL(store) => store.filter_candidates(index, filters, candidates).await,
-                _ => Err(trc::StoreEvent::NotSupported.into_err()),
-            },
-            // SPDX-SnippetEnd
             _ => Err(trc::StoreEvent::NotSupported.into_err()),
         }
     }
@@ -255,12 +221,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(store) => store.query_account(index, filters, mask).await,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.query(index, filters).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => store.query(index, filters).await,
-            // SPDX-SnippetEnd
             SearchStore::ElasticSearch(store) => store.query(index, filters).await,
             SearchStore::MeiliSearch(store) => store.query(index, filters).await,
             SearchStore::Store(_) => unreachable!(),
@@ -276,12 +236,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(store) => store.query(query.index, &query.filters).await,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.query(query.index, &query.filters).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => store.query(query.index, &query.filters).await,
-            // SPDX-SnippetEnd
             SearchStore::Store(store) => store.query_global(query).await,
             SearchStore::ElasticSearch(store) => store.query(query.index, &query.filters).await,
             SearchStore::MeiliSearch(store) => store.query(query.index, &query.filters).await,
@@ -297,12 +251,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(store) => store.index(documents).await,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.index(documents).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => store.index(documents).await,
-            // SPDX-SnippetEnd
             SearchStore::ElasticSearch(store) => store.index(documents).await,
             SearchStore::MeiliSearch(store) => store.index(documents).await,
             SearchStore::Store(_) => unreachable!(),
@@ -318,12 +266,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(store) => store.unindex(query).await,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.unindex(query).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => store.unindex(query).await,
-            // SPDX-SnippetEnd
             SearchStore::ElasticSearch(store) => store.unindex(query).await,
             SearchStore::MeiliSearch(store) => store.unindex(query).await,
             SearchStore::Store(_) => unreachable!(),
@@ -342,14 +284,6 @@ impl SearchStore {
             SearchStore::Store(_) => true,
             #[cfg(feature = "postgres")]
             SearchStore::PostgreSQL(_) => true,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", feature = "postgres"))]
-            SearchStore::SQLReadReplica(store) => {
-                matches!(store.primary_store(), Store::PostgreSQL(_))
-            }
-            // SPDX-SnippetEnd
             _ => false,
         }
     }
@@ -384,18 +318,6 @@ impl SearchStore {
             SearchStore::PostgreSQL(store) => store.create_search_tables().await,
             #[cfg(feature = "mysql")]
             SearchStore::MySQL(store) => store.create_search_tables().await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            SearchStore::SQLReadReplica(store) => match store.primary_store() {
-                #[cfg(feature = "postgres")]
-                Store::PostgreSQL(primary) => primary.create_search_tables().await,
-                #[cfg(feature = "mysql")]
-                Store::MySQL(primary) => primary.create_search_tables().await,
-                _ => Ok(()),
-            },
-            // SPDX-SnippetEnd
             SearchStore::Store(_) => Ok(()),
             SearchStore::ElasticSearch(store) => store.create_indexes().await,
             SearchStore::MeiliSearch(store) => store.create_indexes().await,

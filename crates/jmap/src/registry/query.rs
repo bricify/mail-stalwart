@@ -78,41 +78,6 @@ impl RegistryQuery for Server {
             .await
             .and_then(|response| response.build()),
 
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ObjectType::ArchivedItem => {
-                super::mapping::archived_item::archived_item_query(RegistryQueryResponse {
-                    server: self,
-                    access_token,
-                    object_type,
-                    request,
-                })
-                .await
-                .and_then(|response| response.build())
-            }
-
-            #[cfg(feature = "enterprise")]
-            ObjectType::Metric => super::mapping::telemetry::metric_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
-
-            #[cfg(feature = "enterprise")]
-            ObjectType::Trace => super::mapping::telemetry::trace_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
-            // SPDX-SnippetEnd
             ObjectType::SpamTrainingSample => spam_sample_query(RegistryQueryResponse {
                 server: self,
                 access_token,
@@ -219,24 +184,10 @@ impl RegistryQuery for Server {
 
             _ => {
                 let mut query = store::registry::RegistryQuery::new(object_type);
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                {
-                    query = query.with_tenant(access_token.tenant_id());
-                }
-                // SPDX-SnippetEnd
                 let can_impersonate = access_token.has_permission(Permission::Impersonate);
                 let mut has_account_filter = false;
                 let indexes = object_type.indexes();
                 request.extract_filters(|property, op, value| match property {
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    Property::MemberTenantId if access_token.tenant_id().is_some() => true,
-                    // SPDX-SnippetEnd
                     Property::AccountId if !can_impersonate => true,
                     property => {
                         let Some(index) = indexes.iter().find(|i| i.prop == property) else {

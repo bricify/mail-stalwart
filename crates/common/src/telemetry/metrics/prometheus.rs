@@ -16,14 +16,6 @@ impl Server {
         prometheus: &PrometheusMetrics,
         format: PromFormat,
     ) -> Vec<u8> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let is_enterprise = self.is_enterprise_edition();
-        // SPDX-SnippetEnd
-
-        #[cfg(not(feature = "enterprise"))]
         let is_enterprise = false;
 
         if is_enterprise {

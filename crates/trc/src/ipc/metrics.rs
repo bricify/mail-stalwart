@@ -48,20 +48,6 @@ static DNS_LOOKUP_TIME: AtomicHistogram<12> =
 static ENCRYPTION_KEY_LOOKUP_TIME: AtomicHistogram<12> =
     AtomicHistogram::<10>::new_short_durations(MetricType::EncryptionKeyLookupTime);
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-static AI_REQUEST_TIME: AtomicHistogram<12> =
-    AtomicHistogram::<10>::new_short_durations(MetricType::AiRequestTime);
-#[cfg(feature = "enterprise")]
-static AI_INPUT_TOKENS: AtomicHistogram<12> =
-    AtomicHistogram::<12>::new_token_counts(MetricType::AiInputTokens);
-#[cfg(feature = "enterprise")]
-static AI_OUTPUT_TOKENS: AtomicHistogram<12> =
-    AtomicHistogram::<12>::new_token_counts(MetricType::AiOutputTokens);
-// SPDX-SnippetEnd
-
 static SERVER_MEMORY: AtomicGauge = AtomicGauge::new(MetricType::ServerMemory);
 static QUEUE_COUNT: AtomicGauge = AtomicGauge::new(MetricType::QueueCount);
 static USER_COUNT: AtomicGauge = AtomicGauge::new(MetricType::UserCount);
@@ -85,13 +71,6 @@ static SEARCH_INDEX_PENDING_FILE: AtomicGauge =
     AtomicGauge::new(MetricType::SearchIndexPendingFile);
 static TASK_MANAGER_PENDING: AtomicGauge = AtomicGauge::new(MetricType::TaskManagerPending);
 static TASK_MANAGER_DUE: AtomicGauge = AtomicGauge::new(MetricType::TaskManagerDue);
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-static SEARCH_INDEX_PENDING_TRACING: AtomicGauge =
-    AtomicGauge::new(MetricType::SearchIndexPendingTracing);
-// SPDX-SnippetEnd
 
 const CONN_SMTP_IN: usize = 0;
 const CONN_SMTP_OUT: usize = 1;
@@ -121,26 +100,10 @@ impl Collector {
         // Extract variables
         let mut elapsed = 0;
         let mut size = 0;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut input_tokens = 0;
-        #[cfg(feature = "enterprise")]
-        let mut output_tokens = 0;
-        // SPDX-SnippetEnd
         for (key, value) in keys {
             match (key, value) {
                 (Key::Elapsed, Value::Duration(d)) => elapsed = *d,
                 (Key::Size, Value::UInt(s)) => size = *s,
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                (Key::InputTokens, Value::UInt(t)) => input_tokens = *t,
-                #[cfg(feature = "enterprise")]
-                (Key::OutputTokens, Value::UInt(t)) => output_tokens = *t,
-                // SPDX-SnippetEnd
                 _ => {}
             }
         }
@@ -255,16 +218,6 @@ impl Collector {
             EventType::Store(StoreEvent::DataIterate) => {
                 STORE_DATA_READ_TIME.observe(elapsed);
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            EventType::Ai(AiEvent::Request) => {
-                AI_REQUEST_TIME.observe(elapsed);
-                AI_INPUT_TOKENS.observe(input_tokens);
-                AI_OUTPUT_TOKENS.observe(output_tokens);
-            }
-            // SPDX-SnippetEnd
             _ => {}
         }
     }
@@ -297,31 +250,6 @@ impl Collector {
     }
 
     pub fn collect_gauges(is_enterprise: bool) -> impl Iterator<Item = &'static AtomicGauge> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        static E_GAUGES: &[&AtomicGauge] = &[
-            &SERVER_MEMORY,
-            &QUEUE_COUNT,
-            &USER_COUNT,
-            &DOMAIN_COUNT,
-            &CACHE_MESSAGES_SIZE,
-            &CACHE_MESSAGES_LARGE_SIZE,
-            &CACHE_SIZE,
-            &CACHE_SWAP_PENDING,
-            &SERVER_BUFFERED_MEMORY_SMTP,
-            &SERVER_BUFFERED_MEMORY_READ,
-            &SEARCH_INDEX_PENDING_EMAIL,
-            &SEARCH_INDEX_PENDING_CALENDAR,
-            &SEARCH_INDEX_PENDING_CONTACTS,
-            &SEARCH_INDEX_PENDING_FILE,
-            &TASK_MANAGER_PENDING,
-            &TASK_MANAGER_DUE,
-            &SEARCH_INDEX_PENDING_TRACING,
-        ];
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         static E_GAUGES: &[&AtomicGauge] = &[
             &SERVER_MEMORY,
             &QUEUE_COUNT,
@@ -351,29 +279,6 @@ impl Collector {
     pub fn collect_histograms(
         is_enterprise: bool,
     ) -> impl Iterator<Item = &'static AtomicHistogram<12>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        static E_HISTOGRAMS: &[&AtomicHistogram<12>] = &[
-            &MESSAGE_INGESTION_TIME,
-            &SEARCH_INDEX_TIME,
-            &MESSAGE_DELIVERY_TIME,
-            &MESSAGE_INCOMING_SIZE,
-            &MESSAGE_SUBMISSION_SIZE,
-            &MESSAGE_OUT_REPORT_SIZE,
-            &STORE_DATA_READ_TIME,
-            &STORE_DATA_WRITE_TIME,
-            &STORE_BLOB_READ_TIME,
-            &STORE_BLOB_WRITE_TIME,
-            &DNS_LOOKUP_TIME,
-            &ENCRYPTION_KEY_LOOKUP_TIME,
-            &AI_REQUEST_TIME,
-            &AI_INPUT_TOKENS,
-            &AI_OUTPUT_TOKENS,
-        ];
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         static E_HISTOGRAMS: &[&AtomicHistogram<12>] = &[
             &MESSAGE_INGESTION_TIME,
             &SEARCH_INDEX_TIME,
@@ -430,16 +335,6 @@ impl Collector {
             MetricType::StoreBlobWriteTime => STORE_BLOB_WRITE_TIME.average(),
             MetricType::DnsLookupTime => DNS_LOOKUP_TIME.average(),
             MetricType::EncryptionKeyLookupTime => ENCRYPTION_KEY_LOOKUP_TIME.average(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            MetricType::AiRequestTime => AI_REQUEST_TIME.average(),
-            #[cfg(feature = "enterprise")]
-            MetricType::AiInputTokens => AI_INPUT_TOKENS.average(),
-            #[cfg(feature = "enterprise")]
-            MetricType::AiOutputTokens => AI_OUTPUT_TOKENS.average(),
-            // SPDX-SnippetEnd
             MetricType::HttpActiveConnections => {
                 CONNECTION_METRICS[CONN_HTTP].active_connections.get() as f64
             }
@@ -474,12 +369,6 @@ impl Collector {
             MetricType::SearchIndexPendingFile => SEARCH_INDEX_PENDING_FILE.get() as f64,
             MetricType::TaskManagerPending => TASK_MANAGER_PENDING.get() as f64,
             MetricType::TaskManagerDue => TASK_MANAGER_DUE.get() as f64,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            MetricType::SearchIndexPendingTracing => SEARCH_INDEX_PENDING_TRACING.get() as f64,
-            // SPDX-SnippetEnd
             _ => EVENT_COUNTERS.get(metric_type.event_id()) as f64,
         }
     }
@@ -502,12 +391,6 @@ impl Collector {
             MetricType::SearchIndexPendingFile => SEARCH_INDEX_PENDING_FILE.set(value),
             MetricType::TaskManagerPending => TASK_MANAGER_PENDING.set(value),
             MetricType::TaskManagerDue => TASK_MANAGER_DUE.set(value),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            MetricType::SearchIndexPendingTracing => SEARCH_INDEX_PENDING_TRACING.set(value),
-            // SPDX-SnippetEnd
             _ => {}
         }
     }
@@ -526,16 +409,6 @@ impl Collector {
             }
             MetricType::DnsLookupTime => DNS_LOOKUP_TIME.observe(value),
             MetricType::EncryptionKeyLookupTime => ENCRYPTION_KEY_LOOKUP_TIME.observe(value),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            MetricType::AiRequestTime => AI_REQUEST_TIME.observe(value),
-            #[cfg(feature = "enterprise")]
-            MetricType::AiInputTokens => AI_INPUT_TOKENS.observe(value),
-            #[cfg(feature = "enterprise")]
-            MetricType::AiOutputTokens => AI_OUTPUT_TOKENS.observe(value),
-            // SPDX-SnippetEnd
             MetricType::StoreDataReadTime => STORE_DATA_READ_TIME.observe(value),
             MetricType::StoreDataWriteTime => STORE_DATA_WRITE_TIME.observe(value),
             MetricType::StoreBlobReadTime => STORE_BLOB_READ_TIME.observe(value),

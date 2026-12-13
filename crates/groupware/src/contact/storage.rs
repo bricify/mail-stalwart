@@ -8,7 +8,7 @@ use super::{
     AddressBook, ArchivedAddressBook, ArchivedContactCard, ArchivedContactCardContent, ContactCard,
     ContactCardContent,
 };
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 use crate::archive::GroupwareArchive;
 use crate::{DestroyArchive, Disposal};
 use calcard::vcard::VCardVersion;
@@ -362,7 +362,7 @@ impl DestroyArchive<Archive<&ArchivedContactCard>> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn remove(
         self,
         server: &Server,
@@ -416,17 +416,6 @@ impl DestroyArchive<Archive<&ArchivedContactCard>> {
                     .await?;
                 let current = card_current(card, content_.as_ref())?;
 
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if let Some(retention) = disposal.retention(server, Collection::ContactCard) {
-                    server
-                        .archive_card(batch, account_id, retention, &current)
-                        .await
-                        .caused_by(trc::location!())?;
-                }
-                // SPDX-SnippetEnd
                 batch
                     .with_account_id(account_id)
                     .with_collection(Collection::ContactCard)
@@ -471,7 +460,7 @@ impl DestroyArchive<Archive<&ArchivedContactCard>> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub async fn remove_all(
         self,
         server: &Server,
@@ -498,18 +487,6 @@ impl DestroyArchive<Archive<&ArchivedContactCard>> {
             )
             .await?;
         let current = card_current(self.0, content_.as_ref())?;
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if let Some(retention) = disposal.retention(server, Collection::ContactCard) {
-            server
-                .archive_card(batch, account_id, retention, &current)
-                .await
-                .caused_by(trc::location!())?;
-        }
-        // SPDX-SnippetEnd
 
         batch
             .with_account_id(account_id)

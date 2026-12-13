@@ -562,7 +562,7 @@ fn store_status(err: trc::Error) -> trc::Result<MeetingResponseStatus> {
         EventType::Limit(LimitEvent::Quota) | EventType::Store(StoreEvent::AssertValueFailed) => {
             Ok(MeetingResponseStatus::MAILBOX_ERROR)
         }
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         EventType::Limit(LimitEvent::TenantQuota) => Ok(MeetingResponseStatus::MAILBOX_ERROR),
         _ => Err(err),
     }

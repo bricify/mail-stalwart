@@ -10,14 +10,6 @@ use common::{
         MetadataContainers, MetadataLog, MetadataWrite, StoredContainer, StoredEntry,
     },
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use common::auth::AccountCache;
-#[cfg(feature = "enterprise")]
-use std::sync::Arc;
-// SPDX-SnippetEnd
 use store::{
     ahash::AHashMap,
     roaring::RoaringBitmap,
@@ -45,12 +37,6 @@ pub(crate) struct DeadContainers {
 pub(crate) struct ContainerWrites {
     account_id: u32,
     collection: Collection,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    owner: Option<Arc<AccountCache>>,
-    // SPDX-SnippetEnd
 }
 
 impl ContainerRequest {
@@ -123,12 +109,6 @@ impl ContainerWrites {
         ContainerWrites {
             account_id,
             collection,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            owner: None,
-            // SPDX-SnippetEnd
         }
     }
 
@@ -161,51 +141,22 @@ impl ContainerWrites {
             .await
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub async fn release(
         &mut self,
         server: &Server,
         entry: StoredEntry,
         batch: &mut BatchBuilder,
     ) -> trc::Result<()> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = self.owner(server).await?.id_tenant;
-        // SPDX-SnippetEnd
         batch
             .with_account_id(self.account_id)
             .with_collection(self.collection);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        entry.release(batch, tenant_id);
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         entry.release(batch);
         Ok(())
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    async fn owner(&mut self, server: &Server) -> trc::Result<&AccountCache> {
-        match &mut self.owner {
-            Some(owner) => Ok(owner),
-            owner => Ok(owner.insert(
-                server
-                    .account(self.account_id)
-                    .await
-                    .caused_by(trc::location!())?,
-            )),
-        }
-    }
-    // SPDX-SnippetEnd
-
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn build(
         &mut self,
         server: &Server,
@@ -214,20 +165,8 @@ impl ContainerWrites {
         next: Option<EncodedMetadata>,
         batch: &mut BatchBuilder,
     ) -> trc::Result<()> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = self.owner(server).await?.id_tenant;
-        // SPDX-SnippetEnd
         MetadataWrite {
             account_id: self.account_id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id,
-            // SPDX-SnippetEnd
             collection: self.collection,
             previous,
             next,

@@ -29,12 +29,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Audit community server source
+        run: |
+          python3 tools/test_community_gate.py
+          python3 tools/check_community.py
+
       - name: Checkout Bricify WebUI
         uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: ${{ inputs.webui_ref || '34732729ce9fa47df2cba6dad336bed95149049d' }}
+          ref: ${{ inputs.webui_ref || '28a3d2704376ddf71f0dd3ecd1d027440640f11d' }}
           path: .bricify-webui
+
+      - name: Audit community WebUI source
+        run: python3 .bricify-webui/tools/check_community.py
 
       - uses: actions/setup-node@v4
         with:
@@ -44,6 +52,8 @@ jobs:
 
       - name: Verify and package WebUI
         working-directory: .bricify-webui
+        env:
+          BRICIFY_SERVER_REVISION: ${{ github.sha }}
         run: |
           npm ci --no-audit --no-fund
           npm test
@@ -141,7 +151,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.licenses=AGPL-3.0-only OR LicenseRef-SEL
+            org.opencontainers.image.licenses=AGPL-3.0-only
           cache-from: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu
           cache-to: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu,mode=max,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true,image-manifest=false
 

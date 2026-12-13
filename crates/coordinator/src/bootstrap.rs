@@ -21,19 +21,6 @@ impl Coordinator {
                 InMemoryStore::Redis(redis) => Ok(Coordinator::Redis(redis.clone())),
                 #[cfg(feature = "keep")]
                 InMemoryStore::Keep(keep) => Ok(Coordinator::Keep(keep.clone())),
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(all(feature = "enterprise", feature = "redis"))]
-                InMemoryStore::Sharded(sharded) => sharded
-                    .stores
-                    .iter()
-                    .find_map(|store| match store {
-                        InMemoryStore::Redis(redis) => Some(Coordinator::Redis(redis.clone())),
-                        _ => None,
-                    })
-                    .ok_or_else(default_coordinator_error),
-                // SPDX-SnippetEnd
                 _ => Err(default_coordinator_error()),
             },
             #[cfg(feature = "kafka")]

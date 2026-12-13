@@ -14,14 +14,6 @@ use http_proto::{HttpRequest, HttpResponse, form_urlencoded};
 use hyper::{StatusCode, header};
 use std::{borrow::Cow, future::Future, sync::Arc};
 use xxhash_rust::xxh3::xxh3_64;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use common::brand::{BrandKey, public::BrandImageField};
-#[cfg(feature = "enterprise")]
-use http_proto::ToHttpResponse;
-// SPDX-SnippetEnd
 
 const BRANDING_CACHE_CONTROL: &str = "public, max-age=300";
 
@@ -30,24 +22,6 @@ pub trait BrandingHandler: Sync + Send {
         &self,
         req: &HttpRequest,
     ) -> impl Future<Output = trc::Result<HttpResponse>> + Send;
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn handle_branding_image(
-        &self,
-        key: &str,
-        field: &str,
-        hash: &str,
-    ) -> impl Future<Output = trc::Result<HttpResponse>> + Send;
-
-    #[cfg(feature = "enterprise")]
-    fn handle_logo_request(
-        &self,
-        req: &HttpRequest,
-    ) -> impl Future<Output = trc::Result<HttpResponse>> + Send;
-    // SPDX-SnippetEnd
 }
 
 #[derive(Default)]
@@ -88,56 +62,6 @@ impl BrandingHandler for Server {
             .with_cache_control(BRANDING_CACHE_CONTROL)
             .with_header(header::VARY, "Accept-Language, Host"))
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    async fn handle_branding_image(
-        &self,
-        key: &str,
-        field: &str,
-        hash: &str,
-    ) -> trc::Result<HttpResponse> {
-        let (Some(key), Some(field)) = (BrandKey::parse(key), BrandImageField::parse(field)) else {
-            return Err(trc::ResourceEvent::NotFound.into_err());
-        };
-        let brand = self.brand_by_key(key).await?;
-        let Some(image) = brand
-            .image(field)
-            .filter(|image| u64::from_str_radix(hash, 16).is_ok_and(|hash| hash == image.hash))
-        else {
-            return Err(trc::ResourceEvent::NotFound.into_err());
-        };
-        let Some(resource) = image.load().await else {
-            return Err(trc::ResourceEvent::NotFound.into_err());
-        };
-        let response = resource.into_http_response().with_image_sandbox_policy();
-
-        Ok(if image.is_inline() {
-            response.with_immutable_cache()
-        } else {
-            response.with_cache_control(BRANDING_CACHE_CONTROL)
-        })
-    }
-
-    #[cfg(feature = "enterprise")]
-    async fn handle_logo_request(&self, req: &HttpRequest) -> trc::Result<HttpResponse> {
-        let brand = self
-            .host_brand(req, BrandingQuery::parse(req).domain.as_deref())
-            .await?;
-        if let Some(image) = brand.image(BrandImageField::Logo)
-            && let Some(resource) = image.load().await
-        {
-            Ok(resource
-                .into_http_response()
-                .with_image_sandbox_policy()
-                .with_content_disposition("inline; filename=\"logo\""))
-        } else {
-            Err(trc::ResourceEvent::NotFound.into_err())
-        }
-    }
-    // SPDX-SnippetEnd
 }
 
 impl<'x> BrandingQuery<'x> {

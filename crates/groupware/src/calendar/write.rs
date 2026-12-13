@@ -21,12 +21,6 @@ use super::{
         UserDataView,
     },
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::SizeWriter;
-// SPDX-SnippetEnd
 use crate::{
     DestroyArchive, Disposal,
     cache::GroupwareCache,
@@ -547,19 +541,6 @@ impl EventWriter<'_> {
         }
 
         let account = server.account(account_id).await?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let extra_bytes = (SizeWriter::ical(&new_content.data.event) as u64)
-            .saturating_sub(u32::from(event.inner.size) as u64);
-        #[cfg(feature = "enterprise")]
-        if extra_bytes > 0 {
-            server
-                .has_available_tenant_quota(&account, extra_bytes)
-                .await?;
-        }
-        // SPDX-SnippetEnd
 
         let mut batch = BatchBuilder::new();
         batch.with_account_id(account_id);
@@ -850,25 +831,6 @@ impl EventWriter<'_> {
                 Reason = reason,
             );
         }
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        {
-            let size = input
-                .size
-                .unwrap_or_else(|| SizeWriter::ical(&content.data.event));
-            let freed = replaced
-                .as_ref()
-                .and_then(|replaced| replaced.freed)
-                .map_or(0, u64::from);
-            let size = (size as u64).saturating_sub(freed);
-            if size != 0 {
-                server.has_available_tenant_quota(&account, size).await?;
-            }
-        }
-        // SPDX-SnippetEnd
 
         let mut batch = BatchBuilder::new();
         batch.with_account_id(account_id);

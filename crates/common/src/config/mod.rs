@@ -53,77 +53,11 @@ impl Core {
     }
 
     async fn build(bp: &mut Bootstrap, storage: Storage) -> Box<Self> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut storage = storage;
-        #[cfg(feature = "enterprise")]
-        let enterprise = {
-            let enterprise = crate::enterprise::Enterprise::parse(bp).await;
-            if enterprise.is_none() && !bp.registry.is_recovery_mode() {
-                use directory::Directory;
-                use registry::{
-                    schema::{prelude::ObjectType, structs::Authentication},
-                    types::id::ObjectId,
-                };
-                use store::Store;
-
-                if storage.data.is_enterprise() {
-                    bp.build_warning(
-                        ObjectType::DataStore.singleton(),
-                        "Read replicas require an Enterprise licence, using the primary data store only.",
-                    );
-                    storage.data = storage.data.downgrade_store();
-                }
-                if storage.blob.is_enterprise() {
-                    bp.build_warning(
-                        ObjectType::BlobStore.singleton(),
-                        "Sharded and mirrored blob stores require an Enterprise licence, the configured store remains in use.",
-                    );
-                }
-                if storage.memory.is_enterprise() {
-                    bp.build_warning(
-                        ObjectType::InMemoryStore.singleton(),
-                        "Sharded in-memory stores require an Enterprise licence, the configured store remains in use.",
-                    );
-                }
-                if let Some(Directory::Ldap(ldap)) = storage.directory.as_deref()
-                    && ldap.has_failover()
-                {
-                    let object_id = bp
-                        .setting_infallible::<Authentication>()
-                        .await
-                        .directory_id
-                        .map_or_else(
-                            || ObjectType::Authentication.singleton(),
-                            |id| ObjectId::new(ObjectType::Directory, id),
-                        );
-                    bp.build_warning(
-                        object_id,
-                        "Disabling enterprise-only LDAP failover servers.",
-                    );
-                    ldap.disable_failover();
-                }
-                storage.metrics = Store::None;
-                storage.tracing = Store::None;
-                storage.directories.clear();
-            }
-            enterprise
-        };
-        // SPDX-SnippetEnd
-
         let metadata = MetadataConfig::parse(bp).await;
         let email = EmailConfig::parse(bp).await;
         let blob = BlobConfig::parse(bp).await;
 
         Box::new(Self {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            enterprise,
-            // SPDX-SnippetEnd
             sieve: Scripting::parse(bp, &email.limits).await,
             network: Network::parse(bp).await,
             smtp: SmtpConfig::parse(bp).await,

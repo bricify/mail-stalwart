@@ -37,8 +37,6 @@ sync_wrapper = "1.0.2"
 serde_json = { version = "1.0", features = ["raw_value"], optional = true }
 
 [features]
-enterprise = ["common/enterprise", "dep:serde_json", "utils/enterprise", "store/enterprise", "trc/enterprise", "registry/enterprise"]
-
 [dev-dependencies]
 tokio = { version = "1.54", features = ["full"] }
 

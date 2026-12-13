@@ -111,7 +111,7 @@ impl ConfigError {
         match err.as_ref() {
             EventType::Limit(LimitEvent::SizeRequest) => Ok(ConfigError::TooLarge),
             EventType::Limit(LimitEvent::Quota) => Ok(ConfigError::Quota),
-            #[cfg(feature = "enterprise")]
+            #[cfg(any())]
             EventType::Limit(LimitEvent::TenantQuota) => Ok(ConfigError::Quota),
             _ => Err(err),
         }

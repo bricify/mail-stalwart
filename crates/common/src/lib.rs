@@ -11,12 +11,6 @@ use crate::brand::BrandCache;
 use crate::manager::application::WebApplications;
 use crate::network::asn::AsnGeoLookupData;
 use crate::network::memory::MemoryBudget;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::auth::TenantCache;
-// SPDX-SnippetEnd
 use crate::{
     auth::{AccountCache, DomainCache, EmailCache, MailingListCache, RoleCache},
     cache::{
@@ -97,15 +91,6 @@ pub mod sharing;
 pub mod storage;
 pub mod telemetry;
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-
-#[cfg(feature = "enterprise")]
-pub mod enterprise;
-
-// SPDX-SnippetEnd
-
 pub use psl;
 
 pub static VERSION_PRIVATE: &str = env!("CARGO_PKG_VERSION");
@@ -132,9 +117,9 @@ Schema history:
 pub const DATABASE_SCHEMA_VERSION_BASE: u32 = 7;
 pub const DATABASE_SCHEMA_OSS_FLAG: u32 = 1 << 31;
 
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 pub const DATABASE_SCHEMA_VERSION: u32 = DATABASE_SCHEMA_VERSION_BASE;
-#[cfg(not(feature = "enterprise"))]
+
 pub const DATABASE_SCHEMA_VERSION: u32 = DATABASE_SCHEMA_VERSION_BASE | DATABASE_SCHEMA_OSS_FLAG;
 
 pub const LONG_1D_SLUMBER: Duration = Duration::from_secs(60 * 60 * 24);
@@ -245,12 +230,6 @@ pub struct Caches {
     pub domains: Cache<u32, Arc<DomainCache>>,
     pub accounts: Cache<u32, Arc<AccountCache>>,
     pub roles: Cache<u32, Arc<RoleCache>>,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub tenants: Cache<u32, Arc<TenantCache>>,
-    // SPDX-SnippetEnd
     pub lists: Cache<u32, Arc<MailingListCache>>,
 
     pub dkim_signers: Cache<u32, Arc<DkimSigners>>,
@@ -644,13 +623,6 @@ pub struct Core {
     pub metadata: MetadataConfig,
     pub metrics: Metrics,
     pub blob: BlobConfig,
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub enterprise: Option<enterprise::Enterprise>,
-    // SPDX-SnippetEnd
 }
 
 pub trait BuildServer {

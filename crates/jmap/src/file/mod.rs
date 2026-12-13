@@ -11,12 +11,6 @@ use common::{
 };
 use jmap_proto::{error::set::SetError, object::file_node::FileNodeProperty};
 use registry::schema::enums::StorageQuota;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use trc::LimitEvent;
-// SPDX-SnippetEnd
 
 pub mod copy;
 pub mod get;
@@ -112,12 +106,6 @@ impl FileNodeQuota {
     pub(crate) fn validate_disk(&self, bytes: u64) -> Result<(), SetError<FileNodeProperty>> {
         self.disk.check(bytes).map_err(|event| {
             SetError::over_quota().with_description(match event {
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                LimitEvent::TenantQuota => "The tenant disk quota has been exceeded.",
-                // SPDX-SnippetEnd
                 _ => "The disk quota has been exceeded.",
             })
         })

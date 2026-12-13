@@ -471,13 +471,7 @@ fn index_type(index: SearchIndex) -> Option<IndexType> {
         SearchIndex::Calendar => Some(IndexType::Calendar),
         SearchIndex::Contacts => Some(IndexType::Contacts),
         SearchIndex::File => Some(IndexType::File),
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        SearchIndex::Tracing | SearchIndex::InMemory => Some(IndexType::Telemetry),
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         SearchIndex::Tracing | SearchIndex::InMemory => None,
     }
 }
@@ -488,11 +482,5 @@ fn search_index(index: IndexType) -> Option<SearchIndex> {
         IndexType::Calendar => Some(SearchIndex::Calendar),
         IndexType::Contacts => Some(SearchIndex::Contacts),
         IndexType::File => Some(SearchIndex::File),
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        IndexType::Telemetry => Some(SearchIndex::Tracing),
-        // SPDX-SnippetEnd
     }
 }

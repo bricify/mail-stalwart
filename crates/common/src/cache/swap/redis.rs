@@ -14,7 +14,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, Instant},
 };
-#[cfg(all(feature = "enterprise", feature = "redis"))]
+#[cfg(any())]
 use store::InMemoryStore;
 #[cfg(feature = "keep")]
 use store::backend::keep::swap::KeepSwapClient;
@@ -180,25 +180,13 @@ impl InMemorySwapStore {
         }
     }
 
-    #[cfg_attr(
-        not(all(feature = "enterprise", feature = "redis")),
-        allow(unused_variables)
-    )]
+    #[allow(unused_variables)]
     fn chunk_store(&self, route: &[u8]) -> trc::Result<ChunkStore<'_>> {
         match &self.store {
             #[cfg(feature = "redis")]
             CacheSwapStore::Redis(store) => Ok(ChunkStore::Redis(store)),
             #[cfg(feature = "keep")]
             CacheSwapStore::Keep(client) => Ok(ChunkStore::Keep(client)),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", feature = "redis"))]
-            CacheSwapStore::Sharded(store) => match store.get_store(route) {
-                InMemoryStore::Redis(store) => Ok(ChunkStore::Redis(store)),
-                _ => Err(unsupported()),
-            },
-            // SPDX-SnippetEnd
             #[allow(unreachable_patterns)]
             _ => Err(unsupported()),
         }

@@ -454,18 +454,7 @@ impl ExchangeCleanup for Server {
                 .caused_by(trc::location!())?;
         }
 
-        let owner = QuotaOwner::new(
-            account_id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            self.account(account_id)
-                .await
-                .caused_by(trc::location!())?
-                .id_tenant,
-            // SPDX-SnippetEnd
-        );
+        let owner = QuotaOwner::new(account_id);
         let mut change_mark = Some(change_mark);
         if !dead_virtuals.is_empty()
             && !tombstone_virtuals(self, account_id, owner, &virtuals, &dead_virtuals).await?

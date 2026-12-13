@@ -27,4 +27,3 @@ encodify = "1.0"
 workspace = true
 
 [features]
-enterprise = ["utils/enterprise", "trc/enterprise", "registry/enterprise"]

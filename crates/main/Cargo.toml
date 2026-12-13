@@ -49,9 +49,9 @@ tikv-jemallocator = "0.7"
 tikv-jemallocator = { version = "0.7", features = ["unprefixed_malloc_on_supported_platforms"] }
 
 [features]
-#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "enterprise", "zenoh", "kafka"]
-#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "enterprise"]
-default = ["rocks", "enterprise", "keep", "exchange"]
+#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "zenoh", "kafka"]
+#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats"]
+default = ["rocks", "keep", "exchange"]
 sqlite = ["store/sqlite", "directory/sqlite"]
 foundationdb = ["store/foundation-native", "common/foundation"]
 foundationdb-c = ["store/foundation-c", "common/foundation"]
@@ -66,25 +66,6 @@ nats = ["coordinator/nats"]
 zenoh = ["coordinator/zenoh"]
 kafka = ["coordinator/kafka"]
 exchange = ["http/exchange", "services/exchange"]
-enterprise = [ "jmap/enterprise", 
-               "smtp/enterprise", 
-               "common/enterprise", 
-               "store/enterprise", 
-               "managesieve/enterprise", 
-               "directory/enterprise", 
-               "email/enterprise",
-               "spam-filter/enterprise",
-               "http/enterprise",
-               "dav/enterprise",
-               "groupware/enterprise",
-               "trc/enterprise",
-               "registry/enterprise",
-               "services/enterprise",
-               "coordinator/enterprise",
-               "imap/enterprise",
-               "pop3/enterprise",
-               "utils/enterprise",
-               "http_proto/enterprise" ]
 dev_mode = [ "common/dev_mode", 
              "trc/dev_mode", 
              "dav/dev_mode",

@@ -160,35 +160,6 @@ pub(crate) async fn build_contact_document(
     }
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-
-#[cfg(feature = "enterprise")]
-pub(crate) async fn build_tracing_span_document(
-    server: &Server,
-    span_id: u64,
-) -> trc::Result<Option<IndexDocument>> {
-    use common::telemetry::tracers::store::build_span_document;
-    use registry::schema::structs::Trace;
-    use store::write::{TelemetryClass, ValueClass};
-
-    let store = server.tracing_store();
-    if store.is_none() {
-        return Ok(None);
-    }
-
-    store
-        .get_value::<Trace>(ValueKey::from(ValueClass::Telemetry(TelemetryClass::Span(
-            span_id,
-        ))))
-        .await
-        .map(|trace| trace.map(|trace| build_span_document(span_id, trace)))
-}
-
-// SPDX-SnippetEnd
-
-#[cfg(not(feature = "enterprise"))]
 pub(crate) async fn build_tracing_span_document(
     _: &Server,
     _: u64,

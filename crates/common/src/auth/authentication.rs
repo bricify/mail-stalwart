@@ -717,56 +717,16 @@ impl Server {
         }
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub async fn get_directory_for_domain(
         &self,
         domain_name: &str,
     ) -> trc::Result<Option<&Arc<Directory>>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if self.core.is_enterprise_edition() {
-            return Ok(self
-                .domain(domain_name)
-                .await
-                .caused_by(trc::location!())?
-                .and_then(|domain| domain.id_directory)
-                .and_then(|id_directory| self.core.storage.directories.get(&id_directory))
-                .or_else(|| self.get_default_directory()));
-        }
-        // SPDX-SnippetEnd
-
         Ok(self.get_default_directory())
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub async fn get_directory_for_host(&self, host: &str) -> trc::Result<Option<&Arc<Directory>>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if self.core.is_enterprise_edition() {
-            let registrable_len = psl::domain_str(host).map_or(host.len(), str::len);
-            let mut name = host;
-            loop {
-                if let Some(directory) = self
-                    .domain(name)
-                    .await
-                    .caused_by(trc::location!())?
-                    .and_then(|domain| domain.id_directory)
-                    .and_then(|id_directory| self.core.storage.directories.get(&id_directory))
-                {
-                    return Ok(Some(directory));
-                }
-                match name.split_once('.') {
-                    Some((_, parent)) if parent.len() >= registrable_len => name = parent,
-                    _ => break,
-                }
-            }
-        }
-        // SPDX-SnippetEnd
-
         Ok(self.get_default_directory())
     }
 
@@ -792,44 +752,13 @@ impl Server {
         }
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     fn get_directory_for_issuer(&self, issuer: &str) -> Option<&Arc<Directory>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if self.core.is_enterprise_edition() {
-            let mut matches = self
-                .core
-                .storage
-                .directories
-                .values()
-                .filter(|directory| directory.accepts_oidc_issuer(issuer));
-
-            return match (matches.next(), matches.next()) {
-                (Some(directory), None) => Some(directory),
-                _ => None,
-            };
-        }
-        // SPDX-SnippetEnd
-
         None
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub fn get_directory_for_cached_domain(&self, domain: &DomainCache) -> Option<&Arc<Directory>> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if self.core.is_enterprise_edition() {
-            return domain
-                .id_directory
-                .and_then(|domain_id| self.core.storage.directories.get(&domain_id))
-                .or_else(|| self.get_default_directory());
-        }
-        // SPDX-SnippetEnd
-
         self.get_default_directory()
     }
 }

@@ -69,16 +69,6 @@ pub struct OabRow {
 }
 
 impl OabTenant {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn of(access_token: &AccessToken) -> Self {
-        OabTenant(access_token.tenant_id().unwrap_or(NO_TENANT))
-    }
-    // SPDX-SnippetEnd
-
-    #[cfg(not(feature = "enterprise"))]
     pub fn of(_: &AccessToken) -> Self {
         OabTenant(NO_TENANT)
     }

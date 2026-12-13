@@ -41,14 +41,6 @@ impl ResolvedBrand {
         let mut texts = BrandTexts::default();
         for level in self.levels() {
             let translation = level.texts.translation(lang);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            if texts.display_name.is_none() {
-                texts.display_name = translation.pick(|text| text.display_name.as_deref());
-            }
-            // SPDX-SnippetEnd
             if texts.footer_text.is_none() {
                 texts.footer_text = translation.pick(|text| text.footer_text.as_deref());
             }

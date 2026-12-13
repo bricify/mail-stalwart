@@ -7,12 +7,6 @@
 use super::server::tls::build_self_signed_cert;
 #[cfg(feature = "exchange")]
 use crate::cache::exchange::ExchangeAccountCache;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::auth::TenantCache;
-// SPDX-SnippetEnd
 use crate::{
     Caches, Data, GroupwareResource, GroupwareResources, MailboxCache, MessageStoreCache,
     MessageUid, TlsConnectors,
@@ -213,16 +207,6 @@ impl Caches {
             .with_name("accounts"),
             roles: Cache::new(cache.roles, (std::mem::size_of::<RoleCache>() + 255) as u64)
                 .with_name("roles"),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenants: Cache::new(
-                cache.tenants,
-                (std::mem::size_of::<TenantCache>() + 255) as u64,
-            )
-            .with_name("tenants"),
-            // SPDX-SnippetEnd
             lists: Cache::new(
                 cache.mailing_lists,
                 (std::mem::size_of::<MailingListCache>() + 255) as u64,

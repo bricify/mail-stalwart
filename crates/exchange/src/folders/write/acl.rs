@@ -190,7 +190,7 @@ pub(super) async fn set_acl(
         .map_err(AclWriteError::from))
 }
 
-#[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+#[allow(unused_variables)]
 async fn validate_grants(
     server: &Server,
     access_token: &AccessToken,
@@ -214,17 +214,11 @@ async fn validate_grants(
             ShareViolation::RightNotHeld => FolderWriteError::Forbidden.into(),
         }));
     }
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let mut owner_tenant_id = None;
-    // SPDX-SnippetEnd
     for grant in grants {
         if !current.grants_of(grant.account_id).is_empty() {
             continue;
         }
-        #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+        #[allow(unused_variables)]
         let Some(grantee) = server
             .try_account(grant.account_id)
             .await
@@ -232,29 +226,6 @@ async fn validate_grants(
         else {
             return Ok(Err(AclWriteError::InvalidGrantee(grant.account_id)));
         };
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        {
-            let owner_tenant_id = match owner_tenant_id {
-                Some(tenant_id) => tenant_id,
-                None if access_token.is_account_id(owner_id) => {
-                    *owner_tenant_id.insert(access_token.tenant_id())
-                }
-                None => *owner_tenant_id.insert(
-                    server
-                        .account(owner_id)
-                        .await
-                        .caused_by(trc::location!())?
-                        .tenant_id(),
-                ),
-            };
-            if grantee.tenant_id() != owner_tenant_id {
-                return Ok(Err(AclWriteError::InvalidGrantee(grant.account_id)));
-            }
-        }
-        // SPDX-SnippetEnd
     }
     Ok(Ok(()))
 }

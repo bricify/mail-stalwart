@@ -162,11 +162,6 @@ impl SerializableObject for PendingMessageData {
 pub(super) trait IndexMessage {
     fn index_message(
         &mut self,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
         message: &mail_parser::Message<'_>,
         extra_headers: &ExtraHeaders,
         blob_hash: BlobHash,

@@ -103,12 +103,6 @@ impl EmailDeletion for Server {
                 containers.release_or_assert_absent(batch, account_id, document_id);
             }
             let index_builder = ObjectIndexBuilder::<_, ()>::new();
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            let index_builder = index_builder.with_tenant_id(changed_by.tenant_id);
-            // SPDX-SnippetEnd
             batch
                 .with_document(document_id)
                 .custom(index_builder.with_current(metadata))
@@ -275,19 +269,7 @@ impl EmailDeletion for Server {
 
         // Delete messages
         let mut batch = BatchBuilder::new();
-        let changed_by = ChangedBy {
-            account_id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id: self
-                .account(account_id)
-                .await
-                .caused_by(trc::location!())?
-                .tenant_id(),
-            // SPDX-SnippetEnd
-        };
+        let changed_by = ChangedBy { account_id };
         self.emails_delete(account_id, changed_by, &mut batch, destroy_ids)
             .await?;
         self.commit_batch(batch).await?;

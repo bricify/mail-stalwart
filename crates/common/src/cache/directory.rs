@@ -18,12 +18,6 @@ use registry::{
 };
 use std::sync::Arc;
 use store::registry::write::{RegistryWrite, RegistryWriteResult};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::enums::TenantStorageQuota;
-// SPDX-SnippetEnd
 use trc::AddContext;
 use types::id::Id;
 
@@ -65,28 +59,6 @@ impl Server {
                             .ctx(trc::Key::AccountName, account.email.clone())
                             .ctx(trc::Key::AccountId, account_id)
                     })?;
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if domain.allows_scim_provisioning() && self.core.is_enterprise_edition() {
-                    return Account::from(current_account)
-                        .into_user()
-                        .map(|account| AccountWithId {
-                            id: account_id,
-                            account: Account::User(account),
-                        })
-                        .ok_or_else(|| {
-                            trc::AuthEvent::Error
-                                .into_err()
-                                .details(
-                                    "Account ID from directory does not correspond to a user account",
-                                )
-                                .ctx(trc::Key::AccountName, account.email.clone())
-                                .ctx(trc::Key::AccountId, account_id)
-                        });
-                }
-                // SPDX-SnippetEnd
 
                 let current_user = match &current_account.inner {
                     ObjectInner::Account(current) if let Account::User(user) = current.as_ref() => {
@@ -206,24 +178,6 @@ impl Server {
                 }
             }
             None => {
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if domain.allows_scim_provisioning() && self.core.is_enterprise_edition() {
-                    return Err(trc::AuthEvent::Error
-                        .into_err()
-                        .details(concat!(
-                            "Accounts in this domain are provisioned through SCIM, ",
-                            "just-in-time provisioning is disabled"
-                        ))
-                        .ctx(trc::Key::Domain, CompactString::from(domain.name())));
-                }
-                #[cfg(feature = "enterprise")]
-                self.assert_can_provision(&domain, TenantStorageQuota::MaxAccounts)
-                    .await?;
-                // SPDX-SnippetEnd
-
                 let mut aliases = Vec::with_capacity(account.email_aliases.len());
                 for alias in account.email_aliases {
                     if let Some((local, alias_domain)) = self.validate_alias(&alias).await?
@@ -260,12 +214,6 @@ impl Server {
                     created_at: UTCDateTime::now(),
                     description: account.description,
                     member_group_ids: member_group_ids.into(),
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    member_tenant_id: domain.id_tenant.map(Id::from),
-                    // SPDX-SnippetEnd
                     roles: UserRoles::User,
                     credentials: List::from_iter(account.secret.map(|secret| {
                         Credential::Password(PasswordCredential {
@@ -345,28 +293,6 @@ impl Server {
                             .ctx(trc::Key::AccountName, group.email.clone())
                             .ctx(trc::Key::AccountId, account_id)
                     })?;
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if domain.allows_scim_provisioning() && self.core.is_enterprise_edition() {
-                    return if matches!(
-                        &current_account.inner,
-                        registry::schema::prelude::ObjectInner::Account(account)
-                            if matches!(account.as_ref(), Account::Group(_))
-                    ) {
-                        Ok(account_id)
-                    } else {
-                        Err(trc::AuthEvent::Error
-                            .into_err()
-                            .details(
-                                "Account ID from directory does not correspond to a group account",
-                            )
-                            .ctx(trc::Key::AccountName, group.email.clone())
-                            .ctx(trc::Key::AccountId, account_id))
-                    };
-                }
-                // SPDX-SnippetEnd
 
                 let mut updated_account = Account::from(current_account.clone())
                     .into_group()
@@ -435,24 +361,6 @@ impl Server {
                 }
             }
             None => {
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if domain.allows_scim_provisioning() && self.core.is_enterprise_edition() {
-                    return Err(trc::AuthEvent::Error
-                        .into_err()
-                        .details(concat!(
-                            "Groups in this domain are provisioned through SCIM, ",
-                            "just-in-time provisioning is disabled"
-                        ))
-                        .ctx(trc::Key::Domain, CompactString::from(domain.name())));
-                }
-                #[cfg(feature = "enterprise")]
-                self.assert_can_provision(&domain, TenantStorageQuota::MaxGroups)
-                    .await?;
-                // SPDX-SnippetEnd
-
                 let mut aliases = Vec::with_capacity(group.email_aliases.len());
                 for alias in group.email_aliases {
                     if let Some((local, alias_domain)) = self.validate_alias(&alias).await?
@@ -477,12 +385,6 @@ impl Server {
                     aliases: aliases.into(),
                     created_at: UTCDateTime::now(),
                     description: group.description,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    member_tenant_id: domain.id_tenant.map(Id::from),
-                    // SPDX-SnippetEnd
                     roles: Roles::Default,
                     ..Default::default()
                 }));
@@ -511,42 +413,6 @@ impl Server {
             }
         }
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    async fn assert_can_provision(
-        &self,
-        domain: &DomainCache,
-        quota: TenantStorageQuota,
-    ) -> trc::Result<()> {
-        if !self.core.is_enterprise_edition() {
-            return Ok(());
-        }
-        if !self.can_create_account().await? {
-            return Err(trc::AuthEvent::Error
-                .into_err()
-                .details("Account creation not possible: license key account limit reached"));
-        }
-        if let Some(tenant_id) = domain.id_tenant
-            && let Some(reached) = self
-                .tenant_quota_reached(tenant_id, quota)
-                .await
-                .caused_by(trc::location!())?
-        {
-            return Err(trc::AuthEvent::Error
-                .into_err()
-                .details(format!(
-                    "Account creation not possible: tenant quota of {} {} reached",
-                    reached.limit, reached.objects
-                ))
-                .ctx(trc::Key::Domain, CompactString::from(domain.name()))
-                .ctx(trc::Key::Limit, reached.limit));
-        }
-        Ok(())
-    }
-    // SPDX-SnippetEnd
 
     async fn validate_address<'x>(
         &self,

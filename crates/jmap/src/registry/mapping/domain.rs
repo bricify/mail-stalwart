@@ -243,16 +243,6 @@ fn is_issuable_name(name: &str, domain: &Domain) -> bool {
                 && psl::domain(hostname.as_bytes()).is_some_and(|d| d.suffix().typ().is_some())))
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-fn tenant_id(domain: &Domain) -> Option<Id> {
-    domain.member_tenant_id
-}
-// SPDX-SnippetEnd
-
-#[cfg(not(feature = "enterprise"))]
 fn tenant_id(_domain: &Domain) -> Option<Id> {
     None
 }

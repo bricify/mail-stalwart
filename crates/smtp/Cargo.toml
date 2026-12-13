@@ -54,8 +54,6 @@ mail-auth = { version = "0.17.0", features = ["test"] }
 mail-auth = { version = "0.17.0", features = ["test"] }
 
 [features]
-enterprise = ["store/enterprise", "utils/enterprise", "directory/enterprise", "common/enterprise", "email/enterprise", "registry/enterprise", "spam-filter/enterprise", "trc/enterprise"]
-
 #[[bench]]
 #name = "hash"
 #harness = false

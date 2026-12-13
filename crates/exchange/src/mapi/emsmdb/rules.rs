@@ -601,19 +601,6 @@ impl RopContext<'_, '_> {
         else {
             return Ok(None);
         };
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if self
-            .request
-            .access_token
-            .tenant_id()
-            .is_some_and(|tenant_id| account.tenant_id() != Some(tenant_id))
-        {
-            return Ok(None);
-        }
-        // SPDX-SnippetEnd
         let addresses = rule_addresses(server, &account).await?;
         Ok((!addresses.is_empty()).then_some(addresses))
     }

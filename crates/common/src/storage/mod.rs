@@ -6,17 +6,11 @@
 
 use crate::Server;
 use directory::Directory;
+use registry::schema::enums::TaskType;
 use registry::{
     schema::{enums::StorageQuota, prelude::ObjectType},
     types::EnumImpl,
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::enums::TenantStorageQuota;
-// SPDX-SnippetEnd
-use registry::schema::enums::TaskType;
 use std::sync::Arc;
 use store::{
     BlobStore, InMemoryStore, IterateParams, RegistryStore, SearchStore, Store, U16_LEN, ValueKey,
@@ -40,14 +34,6 @@ pub mod transaction;
 
 #[derive(Debug, Clone)]
 pub struct ObjectQuota([u32; StorageQuota::COUNT]);
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-#[derive(Debug, Clone)]
-pub struct TenantQuota([u32; TenantStorageQuota::COUNT - 1]);
-// SPDX-SnippetEnd
 
 impl Server {
     #[inline(always)]
@@ -74,22 +60,6 @@ impl Server {
     pub fn in_memory_store(&self) -> &InMemoryStore {
         &self.core.storage.memory
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    #[inline(always)]
-    pub fn tracing_store(&self) -> &Store {
-        &self.core.storage.tracing
-    }
-
-    #[cfg(feature = "enterprise")]
-    #[inline(always)]
-    pub fn metrics_store(&self) -> &Store {
-        &self.core.storage.metrics
-    }
-    // SPDX-SnippetEnd
 
     #[inline(always)]
     pub fn get_directory(&self, id: &u32) -> Option<&Arc<Directory>> {

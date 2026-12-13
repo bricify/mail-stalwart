@@ -943,12 +943,6 @@ pub enum ValueClass {
     ChangeId(ChangeGroup),
     Quota,
     ObjectCount(StorageQuota),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    TenantQuota(u32),
-    // SPDX-SnippetEnd
     NodeId(u16),
     Metadata(MetadataClass),
 }
@@ -1081,15 +1075,6 @@ pub enum RegistryClass {
 pub enum QueueClass {
     Message(u64),
     MessageEvent(QueueEvent),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    TenantMessage {
-        tenant_id: u32,
-        queue_id: u64,
-    },
-    // SPDX-SnippetEnd
     QuotaCount(Hash128),
     QuotaSize(Hash128),
 }

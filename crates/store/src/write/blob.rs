@@ -16,12 +16,6 @@ use registry::{
 };
 use std::time::Instant;
 use trc::{AddContext, StoreEvent};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::prelude::ObjectType;
-// SPDX-SnippetEnd
 use types::{
     blob::BlobClass,
     blob_hash::{BLOB_HASH_LEN, BlobHash},
@@ -359,20 +353,6 @@ impl Store {
 }
 
 impl BlobLinkValue {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn is_archived_item(value: &[u8]) -> bool {
-        value.len() > MAX_LEB128_U64_LEN
-            && value
-                .split_last_chunk::<OBJECT_ID_LEN>()
-                .and_then(|(_, object_id)| ObjectId::deserialize(object_id).ok())
-                .is_some_and(|object_id| object_id.object() == ObjectType::ArchivedItem)
-    }
-    // SPDX-SnippetEnd
-
-    #[cfg(not(feature = "enterprise"))]
     fn is_archived_item(_value: &[u8]) -> bool {
         false
     }

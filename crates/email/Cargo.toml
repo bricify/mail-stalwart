@@ -31,8 +31,6 @@ percent-encoding = "2.3.2"
 blake3 = "1.8"
 
 [features]
-enterprise = ["utils/enterprise", "store/enterprise", "trc/enterprise", "jmap_proto/enterprise", "common/enterprise", "groupware/enterprise", "registry/enterprise"]
-
 [dev-dependencies]
 tokio = { version = "1.54", features = ["full"] }
 serde_json = "1.0"

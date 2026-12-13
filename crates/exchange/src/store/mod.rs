@@ -49,12 +49,6 @@ pub struct FolderRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct QuotaOwner {
     pub account_id: u32,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
 }
 
 impl FolderKind {
@@ -100,37 +94,14 @@ impl FolderRef {
 }
 
 impl QuotaOwner {
-    pub fn new(
-        account_id: u32,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
-    ) -> Self {
-        QuotaOwner {
-            account_id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id,
-            // SPDX-SnippetEnd
-        }
+    pub fn new(account_id: u32) -> Self {
+        QuotaOwner { account_id }
     }
 
     pub fn add(self, batch: &mut BatchBuilder, delta: i64) {
         if delta != 0 {
             batch.with_account_id(self.account_id);
             batch.add(ValueClass::Quota, delta);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            if let Some(tenant_id) = self.tenant_id {
-                batch.add(ValueClass::TenantQuota(tenant_id), delta);
-            }
-            // SPDX-SnippetEnd
         }
     }
 }

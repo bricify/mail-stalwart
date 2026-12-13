@@ -281,12 +281,6 @@ impl EmailIngest for Server {
         // Check quota
         let start_time = Instant::now();
         let account_id = params.access_token.account_id();
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = params.access_token.tenant_id();
-        // SPDX-SnippetEnd
         let mut raw_message_len = params.raw_message.len() as u64;
         let account = self.account(account_id).await.caused_by(trc::location!())?;
         let limits = &self.core.email.limits;
@@ -317,21 +311,6 @@ impl EmailIngest for Server {
                 .take()
                 .filter(|container| container.kinds().intersects(MessageData::TRACKED_METADATA));
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        self.has_available_tenant_quota(
-            &account,
-            raw_message_len
-                + metadata
-                    .as_deref()
-                    .and_then(|metadata| metadata.shared.as_ref())
-                    .map_or(0, |container| container.len() as u64),
-        )
-        .await
-        .caused_by(trc::location!())?;
-        // SPDX-SnippetEnd
 
         // Parse message
         let mut raw_message = Cow::from(params.raw_message);
@@ -866,15 +845,7 @@ impl EmailIngest for Server {
         batch
             .with_collection(Collection::Email)
             .create_document(document_slot);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        batch
-            .index_message(tenant_id, message, &extra_headers, blob_hash.clone(), data)
-            .caused_by(trc::location!())?;
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         batch
             .index_message(message, &extra_headers, blob_hash.clone(), data)
             .caused_by(trc::location!())?;
@@ -894,12 +865,6 @@ impl EmailIngest for Server {
                 .build(
                     batch,
                     account_id,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    tenant_id,
-                    // SPDX-SnippetEnd
                     PendingId::Slot(document_slot),
                     &mut private_commit,
                 )

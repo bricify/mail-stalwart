@@ -421,16 +421,6 @@ async fn can_access_samples(
             .is_some_and(|owner| owner.is_same_tenant(access_token)))
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-fn is_tenant_admin(access_token: &AccessToken) -> bool {
-    access_token.tenant_id().is_some() && access_token.has_permission(Permission::SysAccountUpdate)
-}
-// SPDX-SnippetEnd
-
-#[cfg(not(feature = "enterprise"))]
 fn is_tenant_admin(_access_token: &AccessToken) -> bool {
     false
 }

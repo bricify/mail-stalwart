@@ -21,15 +21,6 @@ impl SearchStore {
                     crate::Store::PostgreSQL(store) => SearchStore::PostgreSQL(store),
                     #[cfg(feature = "mysql")]
                     crate::Store::MySQL(store) => SearchStore::MySQL(store),
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(all(
-                        feature = "enterprise",
-                        any(feature = "postgres", feature = "mysql")
-                    ))]
-                    crate::Store::SQLReadReplica(store) => SearchStore::SQLReadReplica(store),
-                    // SPDX-SnippetEnd
                     store => SearchStore::Store(store),
                 });
             }
@@ -55,12 +46,6 @@ impl SearchStore {
                     .await
                     .map(|store| match store {
                         crate::Store::PostgreSQL(store) => SearchStore::PostgreSQL(store),
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        crate::Store::SQLReadReplica(store) => SearchStore::SQLReadReplica(store),
-                        // SPDX-SnippetEnd
                         _ => unreachable!(),
                     })
             }
@@ -70,12 +55,6 @@ impl SearchStore {
                     .await
                     .map(|store| match store {
                         crate::Store::MySQL(store) => SearchStore::MySQL(store),
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        crate::Store::SQLReadReplica(store) => SearchStore::SQLReadReplica(store),
-                        // SPDX-SnippetEnd
                         _ => unreachable!(),
                     })
             }

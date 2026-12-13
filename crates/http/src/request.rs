@@ -76,12 +76,6 @@ use jmap::{
     websocket::upgrade::WebSocketUpgrade,
 };
 use jmap_proto::request::{Request, capability::Session};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use scim::request::ScimRequestHandler;
-// SPDX-SnippetEnd
 use percent_encoding::percent_decode_str;
 use registry::schema::enums::Permission;
 use std::{str::FromStr, sync::Arc};
@@ -614,32 +608,6 @@ impl ParseHttp for Server {
                 }
                 _ => (),
             },
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            "scim" => {
-                let (_in_flight, access_token) = if req.authorization().is_some() {
-                    match self.authenticate_headers(&req, &session).await {
-                        Ok(auth) => (auth.in_flight, Some(auth.access_token)),
-                        Err(err) => {
-                            let response =
-                                scim::error::Error::from(err).into_response(session.session_id);
-                            return Ok(response);
-                        }
-                    }
-                } else if let Err(err) = self
-                    .is_http_anonymous_request_allowed(session.remote_ip)
-                    .await
-                {
-                    return Ok(scim::error::Error::from(err).into_response(session.session_id));
-                } else {
-                    (None, None)
-                };
-
-                return Ok(Box::pin(self.handle_scim_request(req, session, access_token)).await);
-            }
-            // SPDX-SnippetEnd
             "api" => {
                 // Allow CORS preflight requests
                 if req.method() == Method::OPTIONS {
@@ -783,18 +751,6 @@ impl ParseHttp for Server {
 
                 match path.next() {
                     None | Some("") => return self.handle_branding_request(&req).await,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    Some("image") => {
-                        if let (Some(key), Some(field), Some(hash), None) =
-                            (path.next(), path.next(), path.next(), path.next())
-                        {
-                            return self.handle_branding_image(key, field, hash).await;
-                        }
-                    }
-                    // SPDX-SnippetEnd
                     _ => (),
                 }
             }
@@ -863,17 +819,6 @@ impl ParseHttp for Server {
                 }
                 _ => (),
             },
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            "logo" if self.is_enterprise_edition() => {
-                self.is_http_anonymous_request_allowed(session.remote_ip)
-                    .await?;
-
-                return self.handle_logo_request(&req).await;
-            }
-            // SPDX-SnippetEnd
             "form" => {
                 if let Some(form) = &self.core.network.contact_form {
                     match *req.method() {

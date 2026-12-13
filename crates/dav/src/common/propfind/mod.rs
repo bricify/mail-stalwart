@@ -241,12 +241,6 @@ impl PropFindRequestHandler for Server {
                 {
                     // Return all principals
                     let query = RegistryQuery::new(ObjectType::Account);
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    let query = query.with_tenant(access_token.tenant_id());
-                    // SPDX-SnippetEnd
                     self.registry()
                         .query::<RoaringBitmap>(query)
                         .await
@@ -648,31 +642,9 @@ impl PropFindRequestHandler for Server {
             .await
             .caused_by(trc::location!())?
             .max(0) as u64;
-        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        #[allow(unused_mut)]
         let mut available =
             (account.quota_disk > 0).then(|| account.quota_disk.saturating_sub(used));
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if let Some(tenant_id) = account.id_tenant {
-            let tenant = self.tenant(tenant_id).await.caused_by(trc::location!())?;
-
-            if tenant.quota_disk > 0 {
-                let tenant_used = self
-                    .get_used_quota_tenant(tenant_id)
-                    .await
-                    .caused_by(trc::location!())?
-                    .max(0) as u64;
-                let tenant_available = tenant.quota_disk.saturating_sub(tenant_used);
-
-                available = Some(available.map_or(tenant_available, |available| {
-                    available.min(tenant_available)
-                }));
-            }
-        }
-        // SPDX-SnippetEnd
 
         Ok(PropFindAccountQuota { used, available })
     }

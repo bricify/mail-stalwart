@@ -78,12 +78,6 @@ fn quota_outcome(result: trc::Result<()>) -> trc::Result<bool> {
     match result {
         Ok(()) => Ok(true),
         Err(err) if err.matches(EventType::Limit(LimitEvent::Quota)) => Ok(false),
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        Err(err) if err.matches(EventType::Limit(LimitEvent::TenantQuota)) => Ok(false),
-        // SPDX-SnippetEnd
         Err(err) => Err(err),
     }
 }

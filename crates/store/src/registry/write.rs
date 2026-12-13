@@ -27,12 +27,6 @@ use registry::{
 use std::{borrow::Cow, fmt::Display};
 use trc::AddContext;
 use types::id::Id;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::prelude::OBJ_FILTER_TENANT;
-// SPDX-SnippetEnd
 
 const MAX_OBJECT_PAYLOAD_SIZE: usize = 200_000;
 const OBJ_ACCOUNT_SINGLETON: u64 = OBJ_SINGLETON | OBJ_FILTER_ACCOUNT;
@@ -203,14 +197,6 @@ impl RegistryStore {
                 value: "Indexed text cannot contain U+0000".to_string(),
             });
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if object.inner.member_tenant_id().is_some() || object.inner.account_id().is_some() {
-            object.validate_inline_secrets(&mut errors);
-        }
-        // SPDX-SnippetEnd
         if !errors.is_empty() {
             return Ok(RegistryWriteResult::ValidationError { errors });
         }
@@ -228,12 +214,6 @@ impl RegistryStore {
         }
 
         // Validate foreign keys
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = object.inner.member_tenant_id().map(|id| id.id());
-        // SPDX-SnippetEnd
         let account_id = object
             .inner
             .account_id()
@@ -281,33 +261,6 @@ impl RegistryStore {
                             object_id: *foreign_id,
                         });
                     }
-
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    if let Some(tenant_id) = tenant_id
-                        && (object_flags & OBJ_FILTER_TENANT) != 0
-                        && !self
-                            .0
-                            .store
-                            .key_exists(ValueKey::from(ValueClass::Registry(
-                                RegistryClass::Index {
-                                    index_id: Property::MemberTenantId.to_id(),
-                                    object_id,
-                                    item_id,
-                                    key: IndexValue::U64(tenant_id).serialize(),
-                                },
-                            )))
-                            .await
-                            .caused_by(trc::location!())?
-                    {
-                        return Ok(RegistryWriteResult::ForeignKeyOutOfScope {
-                            object_id: *foreign_id,
-                            scope: ForeignKeyScope::Tenant,
-                        });
-                    }
-                    // SPDX-SnippetEnd
 
                     if (object_flags & OBJ_FILTER_ACCOUNT) != 0
                         && let Some(account_id) = account_id
@@ -478,39 +431,6 @@ impl RegistryStore {
                 item_id,
             }))
             .registry_index(object_type_id, item_id, clear_index.keys.iter(), false);
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        match object_type {
-            ObjectType::Tenant => {
-                batch.clear(ValueClass::TenantQuota(id.document_id()));
-            }
-            ObjectType::Account => {
-                if let Some(tenant_id) = object.inner.member_tenant_id() {
-                    let used_quota = self
-                        .0
-                        .store
-                        .get_counter(ValueKey {
-                            account_id: id.document_id(),
-                            collection: 0,
-                            document_id: 0,
-                            class: ValueClass::Quota,
-                        })
-                        .await
-                        .caused_by(trc::location!())?;
-                    if used_quota != 0 {
-                        batch.add(
-                            ValueClass::TenantQuota(tenant_id.document_id()),
-                            -used_quota,
-                        );
-                    }
-                }
-            }
-            _ => {}
-        }
-        // SPDX-SnippetEnd
 
         self.0
             .store

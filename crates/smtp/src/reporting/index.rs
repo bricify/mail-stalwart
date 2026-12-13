@@ -30,12 +30,6 @@ use store::{
     },
     xxhash_rust::xxh3::Xxh3,
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use types::id::Id;
-// SPDX-SnippetEnd
 
 pub trait InternalReportIndex: ObjectImpl + Pickle {
     const TASK_TYPE: TaskType;
@@ -154,13 +148,6 @@ const MAX_TEXT_LEN: usize = 255;
 pub trait ExternalReportIndex: ObjectImpl + Pickle {
     fn text(&self) -> impl Iterator<Item = &str>;
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn tenant_id(&self) -> Option<Id>;
-    // SPDX-SnippetEnd
-
     fn expires_at(&self) -> u64;
 
     fn domains(&self) -> impl Iterator<Item = &str>;
@@ -182,15 +169,6 @@ pub trait ExternalReportIndex: ObjectImpl + Pickle {
                     .unwrap_or_default(),
             );
         }
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if let Some(tenant_id) = self.tenant_id() {
-            index_builder.search(Property::MemberTenantId, tenant_id.id());
-        }
-        // SPDX-SnippetEnd
 
         let (success_count, fail_count) = self.success_fail_count();
         index_builder.search(Property::TotalSuccessfulSessions, success_count);
@@ -322,15 +300,6 @@ impl ExternalReportIndex for ArfExternalReport {
             )
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn tenant_id(&self) -> Option<Id> {
-        self.member_tenant_id
-    }
-    // SPDX-SnippetEnd
-
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64
     }
@@ -371,15 +340,6 @@ impl ExternalReportIndex for DmarcExternalReport {
                     .chain(r.spf_results.iter().filter_map(|s| non_empty(&s.domain)))
             }))
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn tenant_id(&self) -> Option<Id> {
-        self.member_tenant_id
-    }
-    // SPDX-SnippetEnd
 
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64
@@ -441,15 +401,6 @@ impl ExternalReportIndex for TlsExternalReport {
                     }))
             }))
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn tenant_id(&self) -> Option<Id> {
-        self.member_tenant_id
-    }
-    // SPDX-SnippetEnd
 
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64

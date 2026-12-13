@@ -145,15 +145,6 @@ impl JmapEmailCopy for Server {
             .await?;
         let mut sources = CopySources::new(from_account_id, source_ids);
         let account = self.account(account_id).await.caused_by(trc::location!())?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut tenant_budget = self
-            .tenant_quota_budget(&account)
-            .await
-            .caused_by(trc::location!())?;
-        // SPDX-SnippetEnd
 
         'create: for (id, mut create) in request.create {
             let from_message_id = match create.take_source_id(EmailProperty::Id) {
@@ -349,12 +340,6 @@ impl JmapEmailCopy for Server {
                 .copy_message(
                     source,
                     &account,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    &mut tenant_budget,
-                    // SPDX-SnippetEnd
                     mailboxes,
                     keywords,
                     received_at.unwrap_or_else(|| {

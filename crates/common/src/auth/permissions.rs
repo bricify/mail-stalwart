@@ -45,11 +45,6 @@ impl Server {
         &self,
         permissions: &structs::Permissions,
         role_ids: &[Id],
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
     ) -> trc::Result<PermissionsGroup> {
         // Calculate effective permissions
         let (mut permissions, roles) = match permissions {
@@ -68,44 +63,6 @@ impl Server {
                 .caused_by(trc::location!())?
         }
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-
-        #[cfg(feature = "enterprise")]
-        {
-            if let Some(tenant_id) = tenant_id {
-                if self.is_enterprise_edition() {
-                    // Limit tenant permissions
-                    let tenant = self.tenant(tenant_id).await.caused_by(trc::location!())?;
-                    let (mut tenant_permissions, tenant_roles) =
-                        if let Some(permissions) = &tenant.permissions {
-                            if permissions.merge {
-                                ((**permissions).clone(), tenant.id_roles.as_slice())
-                            } else {
-                                ((**permissions).clone(), &[][..])
-                            }
-                        } else {
-                            (PermissionsGroup::default(), tenant.id_roles.as_slice())
-                        };
-                    if !tenant_roles.is_empty() {
-                        tenant_permissions = self
-                            .add_role_permissions(tenant_permissions, tenant_roles.iter().copied())
-                            .await
-                            .caused_by(trc::location!())?
-                    }
-
-                    permissions.restrict(&tenant_permissions);
-                    permissions.disabled.set(Permission::Impersonate as usize);
-                } else {
-                    // Enterprise edition downgrade, remove any tenant administrator permissions
-                    permissions.restrict(&PermissionsGroup::user());
-                }
-            }
-        }
-
-        // SPDX-SnippetEnd
-
         Ok(permissions)
     }
 
@@ -119,17 +76,6 @@ impl Server {
                 &account.permissions,
                 match &account.roles {
                     UserRoles::User => self.core.network.security.default_role_ids_user.as_slice(),
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    UserRoles::Admin if access_token.tenant_id().is_some() => self
-                        .core
-                        .network
-                        .security
-                        .default_role_ids_tenant
-                        .as_slice(),
-                    // SPDX-SnippetEnd
                     UserRoles::Admin => {
                         self.core.network.security.default_role_ids_admin.as_slice()
                     }
@@ -149,21 +95,6 @@ impl Server {
             ),
         };
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let tenant_id = match account {
-            Account::User(account) => account.member_tenant_id.map(|t| t.document_id()),
-            Account::Group(account) => account.member_tenant_id.map(|t| t.document_id()),
-            Account::Resource(account) => account.member_tenant_id.map(|t| t.document_id()),
-        };
-        #[cfg(feature = "enterprise")]
-        let permissions = self
-            .effective_permissions(permissions, role_ids, tenant_id)
-            .await?;
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         let permissions = self.effective_permissions(permissions, role_ids).await?;
 
         Ok(access_token.can_grant_permissions(permissions.finalize()))
@@ -214,12 +145,6 @@ impl PermissionsListBuilder for Permissions {
 pub struct DefaultPermissions {
     pub user: Vec<Permission>,
     pub group: Vec<Permission>,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub tenant: Vec<Permission>,
-    // SPDX-SnippetEnd
     pub superuser: Vec<Permission>,
 }
 
@@ -265,12 +190,6 @@ impl Default for DefaultPermissions {
         let mut default = Self {
             user: Default::default(),
             group: Default::default(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant: Default::default(),
-            // SPDX-SnippetEnd
             superuser: Default::default(),
         };
 
@@ -279,48 +198,18 @@ impl Default for DefaultPermissions {
                 Permission::Authenticate | Permission::AuthenticateWithAlias => {
                     default.user.push(permission);
                     default.superuser.push(permission);
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    default.tenant.push(permission);
-                    // SPDX-SnippetEnd
                 }
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                Permission::InteractAi => {
-                    default.user.push(permission);
-                    default.superuser.push(permission);
-                    default.tenant.push(permission);
-                }
-                // SPDX-SnippetEnd
                 Permission::Impersonate
                 | Permission::UnlimitedRequests
                 | Permission::UnlimitedUploads => {
                     default.superuser.push(permission);
                 }
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                Permission::LiveMetrics | Permission::LiveTracing => {
-                    default.superuser.push(permission);
-                }
-                // SPDX-SnippetEnd
                 Permission::SysSymmetricKeyDestroy => {}
                 Permission::FetchAnyBlob => {
                     default.superuser.push(permission);
                 }
                 Permission::LiveDeliveryTest => {
                     default.superuser.push(permission);
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    default.tenant.push(permission);
-                    // SPDX-SnippetEnd
                 }
                 permission => {
                     let name = permission.as_str();
@@ -366,12 +255,6 @@ impl Default for DefaultPermissions {
                         || name.starts_with("sysDnsServer")
                         || name.starts_with("sysQueuedMessage")
                     {
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        default.tenant.push(permission);
-                        // SPDX-SnippetEnd
                         default.superuser.push(permission);
                     } else {
                         default.superuser.push(permission);

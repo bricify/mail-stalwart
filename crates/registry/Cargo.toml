@@ -18,7 +18,5 @@ lz4_flex = { version = "0.14", features = ["alloc"], default-features = false }
 compact_str = "0.10.0"
 
 [features]
-enterprise = ["trc/enterprise", "utils/enterprise"]
-
 [lints]
 workspace = true

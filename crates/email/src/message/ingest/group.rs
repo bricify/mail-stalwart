@@ -158,12 +158,6 @@ fn is_rejection(err: &trc::Error) -> bool {
     match err.as_ref() {
         EventType::MessageIngest(MessageIngestEvent::Error)
         | EventType::Limit(LimitEvent::Quota) => true,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        EventType::Limit(LimitEvent::TenantQuota) => true,
-        // SPDX-SnippetEnd
         _ => false,
     }
 }

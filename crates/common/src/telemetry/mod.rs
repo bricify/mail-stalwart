@@ -72,7 +72,7 @@ impl Telemetry {
 }
 
 impl TelemetrySubscriberType {
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     pub fn spawn(self, builder: SubscriberBuilder, is_enterprise: bool) {
         match self {
             TelemetrySubscriberType::ConsoleTracer(settings) => {
@@ -85,15 +85,6 @@ impl TelemetrySubscriberType {
             TelemetrySubscriberType::JournalTracer(subscriber) => {
                 tracers::journald::spawn_journald_tracer(builder, subscriber)
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            TelemetrySubscriberType::StoreTracer(subscriber) => {
-                if is_enterprise {
-                    tracers::store::spawn_store_tracer(builder, subscriber)
-                }
-            } // SPDX-SnippetEnd
         }
     }
 }

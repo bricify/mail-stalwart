@@ -65,23 +65,9 @@ impl StoredEntry {
         batch.clear(class);
     }
 
-    pub fn release(
-        &self,
-        batch: &mut BatchBuilder,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
-    ) {
+    pub fn release(&self, batch: &mut BatchBuilder) {
         self.clear(batch, MetadataClass::Shared);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        add_quota(batch, tenant_id, -i64::from(self.size));
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         add_quota(batch, -i64::from(self.size));
     }
 }

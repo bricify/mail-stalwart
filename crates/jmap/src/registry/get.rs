@@ -31,12 +31,6 @@ use registry::{
     types::id::ObjectId,
 };
 use store::{ahash::AHashSet, registry::RegistryQuery};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::prelude::OBJ_FILTER_TENANT;
-// SPDX-SnippetEnd
 use trc::AddContext;
 use types::id::Id;
 use utils::map::vec_map::VecMap;
@@ -67,13 +61,6 @@ impl RegistryGet for Server {
         self.assert_enterprise_object(object_type)?;
 
         let object_flags = object_type.flags();
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let is_tenant_filtered =
-            (object_flags & OBJ_FILTER_TENANT) != 0 && access_token.tenant_id().is_some();
-        // SPDX-SnippetEnd
         let is_account_filtered = (object_flags & OBJ_FILTER_ACCOUNT) != 0
             && !access_token.has_permission(Permission::Impersonate);
         let (ids, not_found_ids) = request.unwrap_ids(self.core.jmap.get_max_objects)?;
@@ -99,12 +86,6 @@ impl RegistryGet for Server {
                 not_found: not_found_ids,
             },
             object_flags,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            is_tenant_filtered,
-            // SPDX-SnippetEnd
             is_account_filtered,
         };
         if has_properties {
@@ -211,19 +192,6 @@ impl RegistryGet for Server {
             | ObjectType::DkimSignature
             | ObjectType::Domain
             | ObjectType::MaskedEmail => registry_object_get(get).await,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ObjectType::AiModel
-            | ObjectType::Alert
-            | ObjectType::MessagingGateway
-            | ObjectType::Enterprise
-            | ObjectType::MetricsStore
-            | ObjectType::SpamAi
-            | ObjectType::TracingStore
-            | ObjectType::Tenant => registry_object_get(get).await,
-            // SPDX-SnippetEnd
             ObjectType::QueuedMessage => {
                 queued_message_get(get).await.map(|get| get.into_response())
             }
@@ -238,24 +206,6 @@ impl RegistryGet for Server {
             | ObjectType::DmarcInternalReport
             | ObjectType::TlsInternalReport => report_get(get).await.map(|get| get.into_response()),
 
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ObjectType::ArchivedItem => {
-                crate::registry::mapping::archived_item::archived_item_get(get)
-                    .await
-                    .map(|get| get.into_response())
-            }
-            #[cfg(feature = "enterprise")]
-            ObjectType::Metric => crate::registry::mapping::telemetry::metric_get(get)
-                .await
-                .map(|get| get.into_response()),
-            #[cfg(feature = "enterprise")]
-            ObjectType::Trace => crate::registry::mapping::telemetry::trace_get(get)
-                .await
-                .map(|get| get.into_response()),
-            // SPDX-SnippetEnd
             ObjectType::SpamTrainingSample => {
                 spam_sample_get(get).await.map(|get| get.into_response())
             }
@@ -294,29 +244,11 @@ async fn registry_object_get(
     let value_options = ValueOptions {
         include_secrets: server.core.network.include_secrets,
     };
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let access_token = get.access_token;
-    // SPDX-SnippetEnd
     let object_type = get.object_type;
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let is_tenant_filtered = get.is_tenant_filtered;
-    // SPDX-SnippetEnd
     let is_account_filtered = get.is_account_filtered;
     let is_singleton = (get.object_flags & OBJ_SINGLETON) != 0;
 
     let query = RegistryQuery::new(object_type);
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let query = query.with_tenant(access_token.tenant_id());
-    // SPDX-SnippetEnd
     let ids = if let Some(ids) = get.ids.take() {
         ids
     } else {
@@ -339,14 +271,6 @@ async fn registry_object_get(
             .await
             .caused_by(trc::location!())?
         {
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            let is_tenant_mismatch = is_tenant_filtered
-                && access_token.tenant_id().map(Id::from) != object.inner.member_tenant_id();
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
             let is_tenant_mismatch = false;
             if is_tenant_mismatch
                 || (is_account_filtered
@@ -405,18 +329,6 @@ async fn registry_object_get(
                 );
                 extra_properties.append(Property::EmailAddress, JmapValue::Str(email.into()));
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ObjectInner::Tenant(obj)
-                if get.properties.is_empty()
-                    || get.properties.contains(&Property::UsedDiskQuota) =>
-            {
-                let quota = server.get_used_quota_tenant(id.document_id()).await?;
-                extra_properties.append(Property::UsedDiskQuota, JmapValue::Number(quota.into()));
-            }
-            // SPDX-SnippetEnd
             ObjectInner::PublicKey(obj) => {
                 server
                     .public_key_properties(obj, &get.properties, &mut extra_properties)
@@ -452,17 +364,6 @@ impl RegistryGetResponse<'_> {
     pub fn insert(&mut self, id: Id, mut object: JmapValue<'static>) {
         let object_map = object.as_object_mut().unwrap();
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let is_tenant_removed = self.is_tenant_filtered && self.access_token.tenant_id().is_some();
-        #[cfg(feature = "enterprise")]
-        if is_tenant_removed {
-            object_map.remove(&Key::Property(Property::MemberTenantId));
-        }
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         let is_tenant_removed = false;
         if !is_tenant_removed && self.is_account_filtered {
             object_map.remove(&Key::Property(Property::AccountId));

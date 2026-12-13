@@ -988,12 +988,6 @@ impl<T: SessionStream> Session<T> {
             metadata: Default::default(),
             received_from_ip: self.data.remote_ip,
             received_via_port: self.data.local_port,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_ids: Default::default(),
-            // SPDX-SnippetEnd
         };
 
         // Add recipients

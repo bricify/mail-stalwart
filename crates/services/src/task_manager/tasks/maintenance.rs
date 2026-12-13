@@ -8,14 +8,6 @@ use crate::{
     index_queue::reindex::reindex_account,
     task_manager::{outcome::Outcome, tasks::rebuild_shares::RebuildSharesTask},
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::index_queue::reindex::reindex_telemetry;
-#[cfg(feature = "enterprise")]
-use store::BlobStore;
-// SPDX-SnippetEnd
 use common::{
     KV_ACME, KV_GREYLIST, KV_LOCK_DAV, KV_LOCK_QUEUE_MESSAGE, KV_LOCK_TASK, KV_OAUTH,
     KV_OAUTH_CIMD, KV_QUOTA_BLOB, KV_RATE_LIMIT_AUTH, KV_RATE_LIMIT_CIMD, KV_RATE_LIMIT_CONTACT,
@@ -46,12 +38,6 @@ use registry::{
     },
     types::EnumImpl,
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::{enums::TaskTenantMaintenanceType, structs::TaskTenantMaintenance};
-// SPDX-SnippetEnd
 use smtp::reporting::index::ExternalReportIndex;
 use std::time::Instant;
 use store::{
@@ -82,15 +68,6 @@ pub(crate) trait MaintenanceTask: Sync + Send {
         &self,
         task: &TaskAccountMaintenance,
     ) -> impl Future<Output = Outcome> + Send;
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    fn tenant_maintenance(
-        &self,
-        task: &TaskTenantMaintenance,
-    ) -> impl Future<Output = Outcome> + Send;
-    // SPDX-SnippetEnd
 }
 
 impl MaintenanceTask for Server {
@@ -118,63 +95,10 @@ impl MaintenanceTask for Server {
             }
         }
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    async fn tenant_maintenance(&self, task: &TaskTenantMaintenance) -> Outcome {
-        match tenant_maintenance(self, task).await {
-            Ok(outcome) => outcome,
-            Err(err) => {
-                let result = Outcome::error(&err);
-                trc::error!(err.details("Failed to perform tenant maintenance task"));
-                result
-            }
-        }
-    }
-    // SPDX-SnippetEnd
 }
 
 async fn store_maintenance(server: &Server, task: &TaskStoreMaintenance) -> trc::Result<Outcome> {
     match task.maintenance_type {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        TaskStoreMaintenanceType::ResetTenantQuotas => {
-            let mut batch = BatchBuilder::new();
-            let now = now() as i64;
-
-            for tenant_id in server
-                .registry()
-                .query::<RoaringBitmap>(RegistryQuery::new(ObjectType::Tenant))
-                .await?
-            {
-                #[cfg(stalwart_tests)]
-                let status = TaskStatus::at(now);
-
-                #[cfg(not(stalwart_tests))]
-                let status =
-                    TaskStatus::at(now + rand::RngExt::random_range(&mut rand::rng(), 0..=300));
-
-                batch.schedule_task(Task::TenantMaintenance(TaskTenantMaintenance {
-                    tenant_id: tenant_id.into(),
-                    maintenance_type: TaskTenantMaintenanceType::RecalculateQuota,
-                    status,
-                }));
-
-                if batch.is_large_batch() {
-                    server.commit_batch(batch).await?;
-                    batch = BatchBuilder::new();
-                }
-            }
-
-            if !batch.is_empty() {
-                server.commit_batch(batch).await?;
-            }
-        }
-        // SPDX-SnippetEnd
         TaskStoreMaintenanceType::ReindexAccounts
         | TaskStoreMaintenanceType::PurgeAccounts
         | TaskStoreMaintenanceType::ResetUserQuotas => {
@@ -216,28 +140,6 @@ async fn store_maintenance(server: &Server, task: &TaskStoreMaintenance) -> trc:
                 server.commit_batch(batch).await?;
             }
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        TaskStoreMaintenanceType::ReindexTelemetry => {
-            reindex_telemetry(server).await?;
-        }
-        #[cfg(feature = "enterprise")]
-        TaskStoreMaintenanceType::RepairBlobMirror => {
-            if let BlobStore::Mirrored(mirror) = server.blob_store() {
-                let started = Instant::now();
-                let repaired = mirror.repair().await.caused_by(trc::location!())?;
-                if repaired > 0 {
-                    trc::event!(
-                        Store(StoreEvent::BlobMirrorRepair),
-                        Total = repaired,
-                        Elapsed = started.elapsed()
-                    );
-                }
-            }
-        }
-        // SPDX-SnippetEnd
         TaskStoreMaintenanceType::PurgeData => {
             // Delete expired external reports
             let now = now();
@@ -302,44 +204,6 @@ async fn store_maintenance(server: &Server, task: &TaskStoreMaintenance) -> trc:
                 .purge_dead_nodes()
                 .await
                 .caused_by(trc::location!())?;
-
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            {
-                use common::telemetry::metrics::store::MetricsStore;
-                use common::telemetry::tracers::store::TracingStore;
-
-                if let Some(trace_retention) = server
-                    .core
-                    .enterprise
-                    .as_ref()
-                    .and_then(|e| e.trace_retention)
-                    && server.tracing_store().is_active()
-                {
-                    server
-                        .tracing_store()
-                        .purge_spans(trace_retention, server.search_store().into())
-                        .await
-                        .caused_by(trc::location!())?;
-                }
-
-                if let Some(metrics_retention) = server
-                    .core
-                    .enterprise
-                    .as_ref()
-                    .and_then(|e| e.metrics_retention)
-                    && server.metrics_store().is_active()
-                {
-                    server
-                        .metrics_store()
-                        .purge_metrics(metrics_retention)
-                        .await
-                        .caused_by(trc::location!())?;
-                }
-            }
-            // SPDX-SnippetEnd
 
             trc::event!(
                 Store(StoreEvent::DataStorePurged),
@@ -508,21 +372,6 @@ async fn account_maintenance(
     Ok(Outcome::done())
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-async fn tenant_maintenance(server: &Server, task: &TaskTenantMaintenance) -> trc::Result<Outcome> {
-    match task.maintenance_type {
-        TaskTenantMaintenanceType::RecalculateQuota => {
-            recalculate_tenant_quota(server, task.tenant_id.document_id()).await?;
-        }
-    }
-
-    Ok(Outcome::done())
-}
-// SPDX-SnippetEnd
-
 async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> {
     let mut quota = 0;
     let mut emails = 0;
@@ -614,38 +463,6 @@ async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> 
         .caused_by(trc::location!())
         .map(|_| ())
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-async fn recalculate_tenant_quota(server: &Server, tenant_id: u32) -> trc::Result<()> {
-    let mut quota = 0;
-    for account_id in server
-        .registry()
-        .query::<RoaringBitmap>(
-            RegistryQuery::new(ObjectType::Account).with_tenant(tenant_id.into()),
-        )
-        .await?
-    {
-        quota += server
-            .get_used_quota_account(account_id)
-            .await
-            .caused_by(trc::location!())?;
-    }
-
-    let mut batch = BatchBuilder::new();
-    batch
-        .clear(ValueClass::TenantQuota(tenant_id))
-        .add(ValueClass::TenantQuota(tenant_id), quota);
-    server
-        .store()
-        .write_batch(&mut batch)
-        .await
-        .caused_by(trc::location!())
-        .map(|_| ())
-}
-// SPDX-SnippetEnd
 
 async fn reset_imap_uids(server: &Server, account_id: u32) -> trc::Result<(u32, u32)> {
     let mut mailbox_count = 0;

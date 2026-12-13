@@ -24,12 +24,6 @@ use crate::task_manager::{
         spam_classifier::SpamFilterMaintenanceTask,
     },
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::task_manager::tasks::restore_item::RestoreItemTask;
-// SPDX-SnippetEnd
 use common::{BuildServer, Inner, Server, network::ServerInstance};
 use compact_str::CompactString;
 use registry::schema::{enums::TaskType, structs::Task};
@@ -354,20 +348,8 @@ async fn execute(server: &Server, task: &Task, server_instance: Arc<ServerInstan
                 .submit_report(ReportId::TlsWindow(task.window_end))
                 .await
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        Task::RestoreArchivedItem(task) => server.restore_item(task).await,
-        // SPDX-SnippetEnd
         Task::DestroyAccount(task) => server.destroy_account(task).await,
         Task::AccountMaintenance(task) => server.account_maintenance(task).await,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        Task::TenantMaintenance(task) => server.tenant_maintenance(task).await,
-        // SPDX-SnippetEnd
         Task::StoreMaintenance(task) => server.store_maintenance(task).await,
         Task::SpamFilterMaintenance(task) => server.spam_filter_maintenance(task).await,
         Task::AcmeRenewal(task) => server.acme_management(task).await,

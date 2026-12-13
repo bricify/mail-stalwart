@@ -59,12 +59,6 @@ pub struct MetadataPresence {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetadataWrite {
     pub account_id: u32,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
     pub collection: Collection,
     pub previous: Option<StoredContainer>,
     pub next: Option<EncodedMetadata>,
@@ -75,12 +69,6 @@ pub struct MetadataWrite {
 pub struct PrivateMetadataWrite {
     pub owner_id: u32,
     pub viewer_id: u32,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub viewer_tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
     pub collection: Collection,
     pub previous: Option<StoredContainer>,
     pub next: Option<EncodedMetadata>,
@@ -176,25 +164,9 @@ impl BatchCursor {
     }
 }
 
-fn add_quota(
-    batch: &mut BatchBuilder,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-    // SPDX-SnippetEnd
-    delta: i64,
-) {
+fn add_quota(batch: &mut BatchBuilder, delta: i64) {
     if delta != 0 {
         batch.add(ValueClass::Quota, delta);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if let Some(tenant_id) = tenant_id {
-            batch.add(ValueClass::TenantQuota(tenant_id), delta);
-        }
-        // SPDX-SnippetEnd
     }
 }
 
@@ -264,13 +236,7 @@ impl MetadataWrite {
             Some(stored) => batch.set(MetadataClass::Shared, stored.into_bytes()),
             None => batch.clear(MetadataClass::Shared),
         };
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        add_quota(batch, self.tenant_id, delta);
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
+
         add_quota(batch, delta);
 
         let sync_collection = SyncCollection::from(self.collection);
@@ -363,13 +329,7 @@ impl PrivateMetadataWrite {
 
         if delta != 0 {
             batch.with_account_id(viewer);
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            add_quota(batch, self.viewer_tenant_id, delta);
-            // SPDX-SnippetEnd
-            #[cfg(not(feature = "enterprise"))]
+
             add_quota(batch, delta);
         }
 

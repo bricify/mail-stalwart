@@ -4,12 +4,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use common::psl;
-// SPDX-SnippetEnd
 use common::{
     Server,
     network::memory::{MemoryClass, MemoryReservation},
@@ -37,19 +31,13 @@ use std::{
 };
 use store::write::{BatchBuilder, now};
 use trc::{EventType, IncomingReportEvent, ServerEvent};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use types::id::Id;
-// SPDX-SnippetEnd
 
 use crate::reporting::{inbound::LogReport, index::ExternalReportIndex};
 
 const PARSE_AMPLIFICATION: u64 = 32;
 const PARSED_ENTRY_SIZE: u64 = 640;
 const MAX_REPORT_PARTS: usize = 3;
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 const MAX_TENANT_DOMAINS: usize = 16;
 const MAX_ZIP_ENTRIES: u16 = 16;
 const MAX_ZIP_DIRECTORY_SIZE: u32 = 64 * 1024;
@@ -348,81 +336,39 @@ impl AnalyzeReport for Server {
 
                 match report {
                     Format::Dmarc(report) => {
-                        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+                        #[allow(unused_mut)]
                         let mut report = DmarcExternalReport {
                             from,
                             to: to.into(),
                             subject,
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            member_tenant_id: None,
-                            // SPDX-SnippetEnd
                             expires_at: UTCDateTime::from_timestamp(expires as i64),
                             received_at: UTCDateTime::now(),
                             report: report.into(),
                         };
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        {
-                            report.member_tenant_id = tenant_id(&core, report.domains()).await;
-                        }
-                        // SPDX-SnippetEnd
                         report.write_ops(&mut batch, item_id, true);
                     }
                     Format::Tls(report) => {
-                        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+                        #[allow(unused_mut)]
                         let mut report = TlsExternalReport {
                             from,
                             to: to.into(),
                             subject,
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            member_tenant_id: None,
-                            // SPDX-SnippetEnd
                             expires_at: UTCDateTime::from_timestamp(expires as i64),
                             received_at: UTCDateTime::now(),
                             report: report.into(),
                         };
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        {
-                            report.member_tenant_id = tenant_id(&core, report.domains()).await;
-                        }
-                        // SPDX-SnippetEnd
                         report.write_ops(&mut batch, item_id, true);
                     }
                     Format::Arf(report) => {
-                        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+                        #[allow(unused_mut)]
                         let mut report = ArfExternalReport {
                             from,
                             to: to.into(),
                             subject,
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            member_tenant_id: None,
-                            // SPDX-SnippetEnd
                             expires_at: UTCDateTime::from_timestamp(expires as i64),
                             received_at: UTCDateTime::now(),
                             report: report.into(),
                         };
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        {
-                            report.member_tenant_id = tenant_id(&core, report.domains()).await;
-                        }
-                        // SPDX-SnippetEnd
                         report.write_ops(&mut batch, item_id, true);
                     }
                 }
@@ -440,46 +386,6 @@ impl AnalyzeReport for Server {
         });
     }
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-async fn tenant_id<'x>(server: &Server, domains: impl Iterator<Item = &'x str>) -> Option<Id> {
-    let mut seen = Vec::with_capacity(MAX_TENANT_DOMAINS);
-    let mut tenant_id = None;
-    for domain in domains.filter_map(psl::domain_str) {
-        if seen.contains(&domain) {
-            continue;
-        }
-        if seen.len() == MAX_TENANT_DOMAINS {
-            return None;
-        }
-        seen.push(domain);
-        if let Some(domain_tenant_id) = server
-            .domain(domain)
-            .await
-            .map_err(|err| {
-                trc::error!(
-                    err.caused_by(trc::location!())
-                        .details("Failed to lookup domain")
-                );
-            })
-            .unwrap_or_default()
-            .and_then(|domain| domain.id_tenant)
-            .map(Id::from)
-        {
-            match tenant_id {
-                None => tenant_id = Some(domain_tenant_id),
-                Some(current) if current != domain_tenant_id => return None,
-                Some(_) => {}
-            }
-        }
-    }
-
-    tenant_id
-}
-// SPDX-SnippetEnd
 
 fn read_zip(data: &[u8], max_size: usize) -> io::Result<Vec<u8>> {
     check_zip_directory(data)?;

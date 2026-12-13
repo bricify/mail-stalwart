@@ -33,13 +33,6 @@ use types::{
 };
 use utils::map::bitmap::Bitmap;
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::{enums::TenantStorageQuota, prelude::ObjectInner};
-// SPDX-SnippetEnd
-
 #[derive(Clone, Copy)]
 pub enum AccountUpdate<'x> {
     Update(&'x Account),
@@ -52,21 +45,6 @@ pub async fn validate_account(
     mut account: &mut Account,
     old_account: AccountUpdate<'_>,
 ) -> ValidationResult {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    if server.core.is_enterprise_edition()
-        && matches!(old_account, AccountUpdate::Create(_))
-        && !server.can_create_account().await?
-    {
-        return Ok(Err(SetError::forbidden().with_description(format!(
-            "Enterprise licensed account limit reached: {} accounts licensed.",
-            server.licensed_accounts()
-        ))));
-    }
-    // SPDX-SnippetEnd
-
     let is_external_directory = if let Account::User(account) = account {
         server
             .domain_by_id(account.domain_id.document_id())
@@ -371,7 +349,7 @@ async fn validate_credential_creation(
     }
 }
 
-#[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+#[allow(unused_variables)]
 pub(crate) async fn validate_role(
     server: &Server,
     access_token: &AccessToken,
@@ -411,67 +389,11 @@ pub(crate) async fn validate_role(
     }
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-pub fn tenant_object_quota(object: &ObjectInner) -> Option<TenantStorageQuota> {
-    match object {
-        ObjectInner::Account(account) => Some(match account.as_ref() {
-            Account::User(_) => TenantStorageQuota::MaxAccounts,
-            Account::Group(_) => TenantStorageQuota::MaxGroups,
-            Account::Resource(_) => TenantStorageQuota::MaxAccounts,
-        }),
-        ObjectInner::Domain(_) => Some(TenantStorageQuota::MaxDomains),
-        ObjectInner::MailingList(_) => Some(TenantStorageQuota::MaxMailingLists),
-        ObjectInner::Role(_) => Some(TenantStorageQuota::MaxRoles),
-        ObjectInner::OAuthClient(_) => Some(TenantStorageQuota::MaxOauthClients),
-        ObjectInner::DkimSignature(_) => Some(TenantStorageQuota::MaxDkimKeys),
-        ObjectInner::DnsServer(_) => Some(TenantStorageQuota::MaxDnsServers),
-        ObjectInner::Directory(_) => Some(TenantStorageQuota::MaxDirectories),
-        ObjectInner::AcmeProvider(_) => Some(TenantStorageQuota::MaxAcmeProviders),
-        _ => None,
-    }
-}
-
-#[cfg(feature = "enterprise")]
-pub async fn validate_tenant_quota(
-    server: &Server,
-    tenant_id: Option<u32>,
-    quota: TenantStorageQuota,
-) -> ValidationResult {
-    if let Some(tenant_id) = tenant_id
-        && let Some(reached) = server.tenant_quota_reached(tenant_id, quota).await?
-    {
-        return Ok(Err(SetError::over_quota().with_description(format!(
-            "You have exceeded your quota of {} {}.",
-            reached.limit, reached.objects
-        ))));
-    }
-
-    Ok(Ok(ObjectResponse::default()))
-}
-// SPDX-SnippetEnd
-
 pub async fn schedule_account_destruction(
     server: &Server,
     account_id: Id,
     account: &Account,
 ) -> trc::Result<()> {
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    let status = server
-        .core
-        .enterprise
-        .as_ref()
-        .and_then(|e| e.deleted_accounts_retention.as_ref())
-        .map(|retention| TaskStatus::at(store::write::now() as i64 + retention.as_secs() as i64))
-        .unwrap_or_else(TaskStatus::now);
-    // SPDX-SnippetEnd
-
-    #[cfg(not(feature = "enterprise"))]
     let status = TaskStatus::now();
 
     let (account_domain_id, account_name, account_type, member_group_ids) = match account {

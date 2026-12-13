@@ -723,16 +723,6 @@ impl DavRequestHandler for Server {
                         .ctx(trc::Key::Elapsed, start_time.elapsed())
                 );
 
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                let is_over_quota = matches!(
-                    err_type,
-                    EventType::Limit(LimitEvent::Quota | LimitEvent::TenantQuota)
-                );
-                // SPDX-SnippetEnd
-                #[cfg(not(feature = "enterprise"))]
                 let is_over_quota = matches!(err_type, EventType::Limit(LimitEvent::Quota));
 
                 match err_type {

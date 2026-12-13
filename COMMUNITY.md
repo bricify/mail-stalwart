@@ -1,0 +1,19 @@
+# Community distribution
+
+This branch distributes our modifications under AGPL-3.0-only. Original copyright notices and the upstream dual-license notices on reusable AGPL portions are retained. SEL-only files and marked SEL snippets have been removed. This is not an Enterprise edition and does not enable or replace any license validation mechanism.
+
+## Branches
+
+- `upstream` is the unmodified official source snapshot. It is for update comparison and functional reference, and must never publish our production images.
+- `reference/original-with-sel` preserves the fork before removal for historical comparison. It is not a release source.
+- `main` is the maintained community distribution. Changes enter through a working branch, pass the source audit, tests and builds, and then can be released.
+
+To update the official snapshot, fetch official `main` from the `upstream` Git remote and fast-forward the `upstream` branch on `origin`. Do not merge that branch directly into `main`. Prepare a temporary integration branch, remove newly introduced proprietary material and resolve changes there, then run all community checks. A GitHub fork relationship is not required for this Git workflow; the current hosting relationship can be changed separately.
+
+`python3 tools/check_community.py` rejects SEL-only declarations, marked SEL snippets, enterprise Cargo feature definitions and the full proprietary server schema. Auditing SPDX declarations does not replace reviewing the provenance and licensing of new unmarked or third-party code. Retained `AGPL-3.0-only OR LicenseRef-SEL` notices are used under the AGPL option.
+
+The WebUI user menu links to the exact corresponding WebUI and server revisions used by the image build. Those public repositories include build scripts. Their copyright notices and license texts must remain available to users.
+
+No Dashboard or delivery history replacement is included in this removal change. These features will be independently designed after the community image is built and deployed successfully.
+
+The supported server image release path is `.github/workflows/ghcr.yml`. Inherited upstream multi-platform release workflows are excluded from this branch so they cannot publish around the community gate. The originals remain available on `upstream`.

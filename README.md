@@ -1,3 +1,5 @@
+> Bricify community distribution. SEL-only implementations are excluded from this branch. See [COMMUNITY.md](COMMUNITY.md) for licensing, source access and update policy.
+
 <p align="center">
     <a href="https://stalw.art">
     <img src="./img/logo-red.svg" height="150">

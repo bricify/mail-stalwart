@@ -29,23 +29,12 @@ impl IngestMetadata {
         self,
         batch: &mut BatchBuilder,
         account_id: u32,
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")] tenant_id: Option<u32>,
-        // SPDX-SnippetEnd
         document_id: PendingId,
         commit: &mut PrivateMetadataCommit,
     ) -> trc::Result<()> {
         if let Some(container) = self.shared {
             MetadataWrite {
                 account_id,
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                tenant_id,
-                // SPDX-SnippetEnd
                 collection: Collection::Email,
                 previous: None,
                 next: Some(container),

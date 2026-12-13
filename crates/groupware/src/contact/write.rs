@@ -5,12 +5,6 @@
  */
 
 use super::{ArchivedContactCard, ArchivedContactCardContent, ContactCard, ContactCardContent};
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::SizeWriter;
-// SPDX-SnippetEnd
 use crate::{DestroyArchive, cache::GroupwareCache};
 use calcard::vcard::{VCard, VCardProperty, VCardValue};
 use common::{DavName, GroupwareResources, Server, auth::AccessToken};
@@ -170,20 +164,6 @@ impl CardWriter<'_> {
         let new_content = ContactCardContent { card: vcard };
 
         let account = server.account(account_id).await?;
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let extra_bytes =
-            (SizeWriter::vcard(&new_content.card, server.core.groupware.vcard_version) as u64)
-                .saturating_sub(u32::from(card.inner.size) as u64);
-        #[cfg(feature = "enterprise")]
-        if extra_bytes > 0 {
-            server
-                .has_available_tenant_quota(&account, extra_bytes)
-                .await?;
-        }
-        // SPDX-SnippetEnd
 
         let mut batch = BatchBuilder::new();
         batch.with_account_id(account_id);
@@ -240,22 +220,6 @@ impl CardWriter<'_> {
         server.assert_object_quota(&account, StorageQuota::MaxContactCards, 1, || {
             resources.resources.count(false)
         })?;
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        {
-            let size = input.size.unwrap_or_else(|| {
-                SizeWriter::vcard(&input.vcard, server.core.groupware.vcard_version)
-            });
-            if size != 0 {
-                server
-                    .has_available_tenant_quota(&account, size as u64)
-                    .await?;
-            }
-        }
-        // SPDX-SnippetEnd
 
         let created_name = input.name.clone();
         let card = ContactCard {

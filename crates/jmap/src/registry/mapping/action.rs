@@ -203,12 +203,6 @@ pub(crate) async fn action_set(
                     set.response.created.insert(id, result);
                 } else {
                     let error = SetError::invalid_properties();
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    let error = error.with_property(Property::Body);
-                    // SPDX-SnippetEnd
                     set.response.not_created.append(
                         id,
                         error.with_description(
@@ -450,31 +444,6 @@ async fn classify_spam(server: &Server, mut request: SpamClassify) -> Option<Spa
         SpamFilterAction::Discard => SpamClassifyResult::Discard,
         SpamFilterAction::Reject | SpamFilterAction::Disabled => SpamClassifyResult::Reject,
     };
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    {
-        let ai = ctx.result.ai;
-        request.ai_gate = ai.gate.map(|gate| gate.as_str().to_string());
-        request.ai_facts = ai.facts;
-        request.ai_verdict = ai.header.map(|header| {
-            let mut verdict = String::with_capacity(header.len());
-            for word in header
-                .strip_prefix("X-Spam-AI:")
-                .unwrap_or(&header)
-                .split_ascii_whitespace()
-            {
-                if !verdict.is_empty() {
-                    verdict.push(' ');
-                }
-                verdict.push_str(word);
-            }
-            verdict
-        });
-    }
-    // SPDX-SnippetEnd
 
     request.tags = VecMap::with_capacity(ctx.result.tags.len());
     for tag in ctx.result.tags {

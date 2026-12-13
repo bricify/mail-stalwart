@@ -25,7 +25,5 @@ rand = "0.10.4"
 compact_str = "0.10.0"
 
 [features]
-enterprise = ["directory/enterprise", "trc/enterprise", "store/enterprise", "common/enterprise", "email/enterprise", "utils/enterprise", "registry/enterprise"]
-
 [lints]
 workspace = true

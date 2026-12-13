@@ -25,17 +25,6 @@ use crate::{
         encryption::{AccountEncryption, EncryptionKeys},
     },
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::{auth::TenantCache, storage::TenantQuota};
-#[cfg(feature = "enterprise")]
-use registry::schema::{
-    enums::TenantStorageQuota,
-    structs::{Permissions, Tenant},
-};
-// SPDX-SnippetEnd
 use compact_str::{CompactString, ToCompactString};
 use registry::{
     schema::{
@@ -163,15 +152,6 @@ impl Server {
                     flags |= DOMAIN_FLAG_DNS_MANAGED;
                 }
 
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                if domain.allow_scim_provisioning {
-                    flags |= crate::auth::DOMAIN_FLAG_SCIM_PROVISIONING;
-                }
-                // SPDX-SnippetEnd
-
                 let sub_addressing_custom = match domain.sub_addressing {
                     SubAddressing::Enabled => {
                         flags |= DOMAIN_FLAG_SUB_ADDRESSING;
@@ -211,14 +191,6 @@ impl Server {
                         )
                         .collect(),
                     id: domain_id,
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    id_directory: domain.directory_id.map(|id| id.document_id()),
-                    #[cfg(feature = "enterprise")]
-                    id_tenant: domain.member_tenant_id.map(|id| id.document_id()),
-                    // SPDX-SnippetEnd
                     catch_all: domain.catch_all_address.map(|s| s.into_boxed_str()),
                     sub_addressing_custom,
                     flags,
@@ -368,12 +340,6 @@ impl Server {
                     .into(),
                 id: RECOVERY_ADMIN_ID,
                 addresses: Default::default(),
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                id_tenant: Default::default(),
-                // SPDX-SnippetEnd
                 id_member_of: Default::default(),
                 quota_disk: Default::default(),
                 description: Some("Recovery admin account".into()),
@@ -471,12 +437,6 @@ impl Server {
                                     }),
                             )
                             .collect(),
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            id_tenant: account.member_tenant_id.map(|id| id.document_id()),
-                            // SPDX-SnippetEnd
                             id_member_of: account
                                 .member_group_ids
                                 .into_iter()
@@ -500,12 +460,6 @@ impl Server {
                                 quotas: account.quotas,
                                 description: account.description,
                                 locale: account.locale,
-                                // SPDX-SnippetBegin
-                                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                                // SPDX-License-Identifier: LicenseRef-SEL
-                                #[cfg(feature = "enterprise")]
-                                member_tenant_id: account.member_tenant_id,
-                                // SPDX-SnippetEnd
                                 flags: 0,
                             },
                         )
@@ -521,12 +475,6 @@ impl Server {
                                 quotas: account.quotas,
                                 description: account.description,
                                 locale: account.locale,
-                                // SPDX-SnippetBegin
-                                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                                // SPDX-License-Identifier: LicenseRef-SEL
-                                #[cfg(feature = "enterprise")]
-                                member_tenant_id: account.member_tenant_id,
-                                // SPDX-SnippetEnd
                                 flags: AccountCache::resource_flags(account.kind),
                             },
                         )
@@ -696,78 +644,6 @@ impl Server {
         }
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub async fn tenant(&self, id: u32) -> trc::Result<Arc<TenantCache>> {
-        let cache = &self.inner.cache.tenants;
-        match cache.get_value_or_guard_async(&id).await {
-            Ok(tenant) => {
-                trc::event!(Cache(CacheEvent::Hit), Key = id, Name = "tenant");
-
-                Ok(tenant)
-            }
-            Err(guard) => {
-                trc::event!(Cache(CacheEvent::Miss), Key = id, Name = "tenant");
-
-                let Some(tenant) = self.registry().object::<Tenant>(id.into()).await? else {
-                    return Err(trc::AuthEvent::Error
-                        .into_err()
-                        .details("Tenant not found.")
-                        .ctx(trc::Key::Id, id)
-                        .caused_by(trc::location!()));
-                };
-
-                let mut quota_objects: Option<TenantQuota> = None;
-                let mut quota_disk = 0;
-                for (resource, limit) in tenant.quotas {
-                    if resource == TenantStorageQuota::MaxDiskQuota {
-                        quota_disk = limit;
-                    } else {
-                        quota_objects
-                            .get_or_insert_default()
-                            .set(resource, limit as u32);
-                    }
-                }
-
-                // Calculate effective permissions
-                let permissions = match tenant.permissions {
-                    Permissions::Inherit => None,
-                    Permissions::Merge(permissions) => Some(Box::new(
-                        PermissionsGroup::from(permissions).with_merge(true),
-                    )),
-                    Permissions::Replace(permissions) => Some(Box::new(
-                        PermissionsGroup::from(permissions).with_merge(false),
-                    )),
-                };
-
-                let cache = Arc::new(TenantCache {
-                    id_roles: tenant
-                        .roles
-                        .role_ids()
-                        .unwrap_or(
-                            self.core
-                                .network
-                                .security
-                                .default_role_ids_tenant
-                                .as_slice(),
-                        )
-                        .iter()
-                        .map(|id| id.document_id())
-                        .collect(),
-                    quota_disk,
-                    quota_objects: quota_objects.map(Box::new),
-                    permissions,
-                });
-
-                let _ = guard.insert(cache.clone());
-                Ok(cache)
-            }
-        }
-    }
-    // SPDX-SnippetEnd
-
     pub async fn try_list(&self, id: u32) -> trc::Result<Option<Arc<MailingListCache>>> {
         let cache = &self.inner.cache.lists;
         match cache.get_value_or_guard_async(&id).await {
@@ -876,26 +752,10 @@ impl AccountInfo {
         self.account.description.as_deref()
     }
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    #[inline(always)]
-    pub fn tenant_id(&self) -> Option<u32> {
-        self.account.id_tenant
-    }
-    // SPDX-SnippetEnd
-
     #[inline(always)]
     pub fn changed_by(&self) -> ChangedBy {
         ChangedBy {
             account_id: self.account_id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id: self.account.id_tenant,
-            // SPDX-SnippetEnd
         }
     }
 
@@ -939,16 +799,6 @@ impl AccountCache {
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    #[inline(always)]
-    pub fn tenant_id(&self) -> Option<u32> {
-        self.id_tenant
-    }
-    // SPDX-SnippetEnd
 
     #[inline(always)]
     pub fn is_user_account(&self) -> bool {
@@ -1001,12 +851,6 @@ impl AccountCache {
     pub fn changed_by(&self) -> ChangedBy {
         ChangedBy {
             account_id: self.id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id: self.id_tenant,
-            // SPDX-SnippetEnd
         }
     }
 }
@@ -1042,12 +886,6 @@ struct SharedAccount {
     quotas: VecMap<StorageQuota, u64>,
     description: Option<String>,
     locale: Locale,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    member_tenant_id: Option<Id>,
-    // SPDX-SnippetEnd
     flags: u64,
 }
 
@@ -1104,12 +942,6 @@ impl Server {
                     }),
             )
             .collect(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            id_tenant: account.member_tenant_id.map(|id| id.document_id()),
-            // SPDX-SnippetEnd
             id_member_of: Default::default(),
             quota_disk,
             description: account.description.map(Into::into),

@@ -44,7 +44,5 @@ zstd = { version = "0.14", default-features = false }
 tokio = { version = "1.54", features = ["full"] }
 
 [features]
-enterprise = ["common/enterprise", "smtp/enterprise", "store/enterprise", "email/enterprise", "groupware/enterprise", "utils/enterprise", "http_proto/enterprise", "trc/enterprise", "registry/enterprise"]
-
 [lints]
 workspace = true

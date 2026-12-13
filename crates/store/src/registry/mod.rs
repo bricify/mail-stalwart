@@ -22,12 +22,6 @@ use registry::{
     },
     types::{EnumImpl, ObjectImpl, id::ObjectId},
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::structs::{ArchivedItem, Metric, Trace};
-// SPDX-SnippetEnd
 use types::id::Id;
 
 pub struct RegistryObject<T: ObjectImpl> {
@@ -148,24 +142,6 @@ impl Deserialize for SpamTrainingSample {
     }
 }
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-impl Deserialize for ArchivedItem {
-    fn deserialize(bytes: &[u8]) -> trc::Result<Self> {
-        PickledStream::new(bytes)
-            .and_then(|mut stream| Self::unpickle(&mut stream))
-            .ok_or_else(|| {
-                trc::EventType::Registry(trc::RegistryEvent::DeserializationError)
-                    .into_err()
-                    .caused_by(trc::location!())
-                    .ctx(trc::Key::Value, bytes)
-            })
-    }
-}
-// SPDX-SnippetEnd
-
 impl Deserialize for TlsInternalReport {
     fn deserialize(bytes: &[u8]) -> trc::Result<Self> {
         PickledStream::new(bytes)
@@ -234,35 +210,3 @@ impl Deserialize for ObjectIdVersioned {
         Ok(Self { object_id, version })
     }
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-impl Deserialize for Trace {
-    fn deserialize(bytes: &[u8]) -> trc::Result<Self> {
-        PickledStream::new(bytes)
-            .and_then(|mut stream| Self::unpickle(&mut stream))
-            .ok_or_else(|| {
-                trc::EventType::Registry(trc::RegistryEvent::DeserializationError)
-                    .into_err()
-                    .caused_by(trc::location!())
-                    .ctx(trc::Key::Value, bytes)
-            })
-    }
-}
-
-#[cfg(feature = "enterprise")]
-impl Deserialize for Metric {
-    fn deserialize(bytes: &[u8]) -> trc::Result<Self> {
-        PickledStream::new(bytes)
-            .and_then(|mut stream| Self::unpickle(&mut stream))
-            .ok_or_else(|| {
-                trc::EventType::Registry(trc::RegistryEvent::DeserializationError)
-                    .into_err()
-                    .caused_by(trc::location!())
-                    .ctx(trc::Key::Value, bytes)
-            })
-    }
-}
-// SPDX-SnippetEnd

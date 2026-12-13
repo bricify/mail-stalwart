@@ -22,12 +22,6 @@ use roaring::RoaringBitmap;
 use std::ops::{BitAndAssign, Bound, RangeBounds};
 use trc::AddContext;
 use types::id::Id;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::prelude::OBJ_FILTER_TENANT;
-// SPDX-SnippetEnd
 
 impl RegistryStore {
     pub async fn query<T: RegistryQueryResults>(&self, query: RegistryQuery) -> trc::Result<T> {
@@ -864,25 +858,6 @@ impl RegistryQuery {
             self
         }
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn with_tenant(mut self, tenant_id: Option<u32>) -> Self {
-        if let Some(tenant_id) = tenant_id
-            && self.object_type.flags() & OBJ_FILTER_TENANT != 0
-        {
-            let filter = RegistryFilter::equal(Property::MemberTenantId, tenant_id, false);
-            if self.filters.is_empty() {
-                self.filters.push(filter);
-            } else {
-                self.filters.insert(0, filter);
-            }
-        }
-        self
-    }
-    // SPDX-SnippetEnd
 
     pub fn filter(mut self, filter: RegistryFilter) -> Self {
         self.filters.push(filter);

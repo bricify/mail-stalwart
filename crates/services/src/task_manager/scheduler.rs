@@ -28,25 +28,7 @@ use registry::{
     types::EnumImpl,
 };
 use store::write::now;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use common::enterprise::alerts::AlertTracker;
-#[cfg(feature = "enterprise")]
-use store::{BlobStore, write::SearchIndex};
-// SPDX-SnippetEnd
 use trc::{ClusterEvent, Collector, MetricType, TaskManagerEvent, TelemetryEvent};
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-enum AlertRun {
-    Idle(AlertTracker),
-    Running(tokio::task::JoinHandle<AlertTracker>),
-}
-// SPDX-SnippetEnd
 
 #[derive(PartialEq, Eq)]
 struct Action {
@@ -65,31 +47,12 @@ enum Event {
     TrainSpamClassifier,
     CheckExternalPublicKeys,
     RenewNodeIdLease,
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    InternalMetrics,
-    #[cfg(feature = "enterprise")]
-    AlertMetrics,
-    #[cfg(feature = "enterprise")]
-    RenewLicense,
-    #[cfg(feature = "enterprise")]
-    RepairBlobMirror,
-    // SPDX-SnippetEnd
 }
 
 #[derive(Default)]
 struct Queue {
     heap: BinaryHeap<Action>,
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-const METRIC_ALERTS_INTERVAL: Duration = Duration::from_secs(5 * 60);
-// SPDX-SnippetEnd
 
 pub fn spawn_task_scheduler(inner: Arc<Inner>) {
     tokio::spawn(async move {
@@ -164,63 +127,12 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
 
             // Calculate expensive metrics
             queue.schedule(Instant::now(), Event::CalculateMetrics);
-
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-
-            // Enterprise Edition license management
-            #[cfg(feature = "enterprise")]
-            if server.core.enterprise.is_none() && has_license_api_key(&server).await {
-                queue.schedule(Instant::now() + LICENSE_RETRY_MIN, Event::RenewLicense);
-            }
-
-            #[cfg(feature = "enterprise")]
-            if let Some(enterprise) = &server.core.enterprise {
-                queue.schedule(
-                    Instant::now() + enterprise.license.renew_in(),
-                    Event::RenewLicense,
-                );
-            }
-
-            #[cfg(feature = "enterprise")]
-            {
-                queue.schedule(
-                    Instant::now()
-                        + server
-                            .core
-                            .enterprise
-                            .as_ref()
-                            .map_or(INTERNAL_METRICS_UNLICENSED_POLL, |enterprise| {
-                                enterprise.metrics_interval.time_to_next()
-                            }),
-                    Event::InternalMetrics,
-                );
-
-                queue.schedule(Instant::now() + METRIC_ALERTS_INTERVAL, Event::AlertMetrics);
-                if let BlobStore::Mirrored(mirror) = server.blob_store() {
-                    queue.schedule(
-                        Instant::now() + mirror.repair_interval(),
-                        Event::RepairBlobMirror,
-                    );
-                }
-            }
-
-            // SPDX-SnippetEnd
         }
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        // Metrics history
-        #[cfg(feature = "enterprise")]
-        let metrics_history = common::telemetry::metrics::store::SharedMetricHistory::default();
-        // SPDX-SnippetEnd
-
         let mut next_metric_update = Instant::now();
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         let mut license_retry = LICENSE_RETRY_MIN;
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         let mut alert_run = AlertRun::Idle(AlertTracker::default());
 
         loop {
@@ -337,14 +249,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             if roles.metrics_push {
                                 let otel = otel.clone();
 
-                                // SPDX-SnippetBegin
-                                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                                // SPDX-License-Identifier: LicenseRef-SEL
-                                #[cfg(feature = "enterprise")]
-                                let is_enterprise = server.is_enterprise_edition();
-                                // SPDX-SnippetEnd
-
-                                #[cfg(not(feature = "enterprise"))]
                                 let is_enterprise = false;
 
                                 if is_enterprise {
@@ -381,78 +285,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                         tokio::spawn(async move {
                             let elapsed = Instant::now();
                             if server.core.network.roles.metrics_calculate {
-                                // SPDX-SnippetBegin
-                                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                                // SPDX-License-Identifier: LicenseRef-SEL
-                                #[cfg(feature = "enterprise")]
-                                if server.is_enterprise_edition() {
-                                    // Obtain queue size
-                                    match server.total_queued_messages().await {
-                                        Ok(total) => {
-                                            Collector::update_gauge(MetricType::QueueCount, total);
-                                        }
-                                        Err(err) => {
-                                            trc::error!(err.details("Failed to obtain queue size"));
-                                        }
-                                    }
-
-                                    match server.total_index_pending().await {
-                                        Ok(pending) => {
-                                            for (index, metric_type) in [
-                                                (
-                                                    SearchIndex::Email,
-                                                    MetricType::SearchIndexPendingEmail,
-                                                ),
-                                                (
-                                                    SearchIndex::Calendar,
-                                                    MetricType::SearchIndexPendingCalendar,
-                                                ),
-                                                (
-                                                    SearchIndex::Contacts,
-                                                    MetricType::SearchIndexPendingContacts,
-                                                ),
-                                                (
-                                                    SearchIndex::File,
-                                                    MetricType::SearchIndexPendingFile,
-                                                ),
-                                                (
-                                                    SearchIndex::Tracing,
-                                                    MetricType::SearchIndexPendingTracing,
-                                                ),
-                                            ] {
-                                                Collector::update_gauge(
-                                                    metric_type,
-                                                    pending[index.to_u8() as usize],
-                                                );
-                                            }
-                                        }
-                                        Err(err) => {
-                                            trc::error!(
-                                                err.details("Failed to obtain pending index size")
-                                            );
-                                        }
-                                    }
-
-                                    match server.total_tasks_pending().await {
-                                        Ok((pending, due)) => {
-                                            Collector::update_gauge(
-                                                MetricType::TaskManagerPending,
-                                                pending,
-                                            );
-                                            Collector::update_gauge(
-                                                MetricType::TaskManagerDue,
-                                                due,
-                                            );
-                                        }
-                                        Err(err) => {
-                                            trc::error!(
-                                                err.details("Failed to obtain pending task count")
-                                            );
-                                        }
-                                    }
-                                }
-                                // SPDX-SnippetEnd
-
                                 if update_other_metrics {
                                     match server.total_accounts().await {
                                         Ok(total) => {
@@ -483,27 +315,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                                     }
                                 }
                             }
-
-                            // SPDX-SnippetBegin
-                            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                            // SPDX-License-Identifier: LicenseRef-SEL
-                            #[cfg(feature = "enterprise")]
-                            if server.is_enterprise_edition() {
-                                let caches = &server.inner.cache;
-                                Collector::update_gauge(
-                                    MetricType::CacheMessagesSize,
-                                    caches.messages_weight(),
-                                );
-                                Collector::update_gauge(
-                                    MetricType::CacheMessagesLargeSize,
-                                    caches.messages_large_weight(),
-                                );
-                                Collector::update_gauge(
-                                    MetricType::CacheSize,
-                                    caches.other_weight(),
-                                );
-                            }
-                            // SPDX-SnippetEnd
 
                             match tokio::task::spawn_blocking(memory_stats::memory_stats).await {
                                 Ok(Some(stats)) => {
@@ -582,188 +393,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             }
                         }
                     }
-
-                    // SPDX-SnippetBegin
-                    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                    // SPDX-License-Identifier: LicenseRef-SEL
-                    #[cfg(feature = "enterprise")]
-                    Event::InternalMetrics => {
-                        queue.schedule(
-                            Instant::now()
-                                + server
-                                    .core
-                                    .enterprise
-                                    .as_ref()
-                                    .map_or(INTERNAL_METRICS_UNLICENSED_POLL, |enterprise| {
-                                        enterprise.metrics_interval.time_to_next()
-                                    }),
-                            Event::InternalMetrics,
-                        );
-
-                        if server.core.storage.metrics.is_active() {
-                            use common::telemetry::metrics::store::MetricsStore;
-
-                            let metrics_store = server.core.storage.metrics.clone();
-                            let metrics_history = metrics_history.clone();
-                            let node_id = server.core.network.node_id;
-                            tokio::spawn(async move {
-                                let elapsed = Instant::now();
-                                if let Err(err) = metrics_store
-                                    .write_metrics(node_id, None, metrics_history)
-                                    .await
-                                {
-                                    trc::error!(err.details("Failed to write metrics"));
-                                }
-                                trc::event!(
-                                    Telemetry(TelemetryEvent::MetricsStored),
-                                    Elapsed = elapsed.elapsed()
-                                );
-                            });
-                        }
-                    }
-
-                    #[cfg(feature = "enterprise")]
-                    Event::AlertMetrics => {
-                        queue
-                            .schedule(Instant::now() + METRIC_ALERTS_INTERVAL, Event::AlertMetrics);
-
-                        let tracker = match std::mem::replace(
-                            &mut alert_run,
-                            AlertRun::Idle(AlertTracker::default()),
-                        ) {
-                            AlertRun::Idle(tracker) => Some(tracker),
-                            AlertRun::Running(handle) if handle.is_finished() => {
-                                Some(handle.await.unwrap_or_default())
-                            }
-                            running => {
-                                alert_run = running;
-                                None
-                            }
-                        };
-
-                        if let Some(mut tracker) = tracker {
-                            let server = server.clone();
-                            alert_run = AlertRun::Running(tokio::spawn(async move {
-                                use smtp::reporting::send::MtaReportSend;
-
-                                let (messages, pending) =
-                                    server.evaluate_alerts(&mut tracker).await;
-                                for message in messages {
-                                    server
-                                        .send_autogenerated(
-                                            message.from,
-                                            message.to.into_iter(),
-                                            message.body,
-                                            None,
-                                            0,
-                                        )
-                                        .await;
-                                }
-                                pending.deliver(&mut tracker).await;
-                                tracker
-                            }));
-                        } else {
-                            trc::event!(
-                                Telemetry(TelemetryEvent::AlertError),
-                                Details = "Skipped alert evaluation: the previous run is still in progress"
-                            );
-                        }
-                    }
-
-                    #[cfg(feature = "enterprise")]
-                    Event::RepairBlobMirror => {
-                        if let BlobStore::Mirrored(mirror) = server.blob_store() {
-                            queue.schedule(
-                                Instant::now() + mirror.repair_interval(),
-                                Event::RepairBlobMirror,
-                            );
-
-                            if let Some(tasks) = tasks.as_mut() {
-                                trc::event!(
-                                    TaskManager(TaskManagerEvent::TaskQueued),
-                                    Type = TaskStoreMaintenanceType::RepairBlobMirror.as_str()
-                                );
-
-                                tasks.push(Task::StoreMaintenance(TaskStoreMaintenance {
-                                    maintenance_type: TaskStoreMaintenanceType::RepairBlobMirror,
-                                    status: TaskStatus::now(),
-                                    shard_index: None,
-                                }));
-                            }
-                        }
-                    }
-
-                    #[cfg(feature = "enterprise")]
-                    Event::RenewLicense => {
-                        use common::ipc::RegistryChange;
-                        use registry::schema::prelude::ObjectType;
-
-                        trc::event!(
-                            TaskManager(TaskManagerEvent::TaskQueued),
-                            Type = "validateLicense"
-                        );
-
-                        let is_licensed = match server
-                            .reload_registry(RegistryChange::Reload(ObjectType::Enterprise))
-                            .await
-                        {
-                            Ok(result) => {
-                                result.log();
-                                if !result.has_errors() {
-                                    let is_licensed = if let Some(enterprise) =
-                                        server.inner.build_server().core.enterprise.as_ref()
-                                    {
-                                        let renew_in = if enterprise.license.is_near_expiration() {
-                                            // Something went wrong during renewal, try again in 1 day or 1 hour,
-                                            // depending on the time left on the license
-                                            if enterprise.license.expires_in()
-                                                < Duration::from_secs(86400)
-                                            {
-                                                Duration::from_secs(3600)
-                                            } else {
-                                                Duration::from_secs(86400)
-                                            }
-                                        } else {
-                                            enterprise.license.renew_in()
-                                        };
-
-                                        queue.schedule(
-                                            Instant::now() + renew_in,
-                                            Event::RenewLicense,
-                                        );
-                                        true
-                                    } else {
-                                        false
-                                    };
-
-                                    server
-                                        .cluster_broadcast(common::ipc::BroadcastEvent::reload(
-                                            ObjectType::Enterprise,
-                                        ))
-                                        .await;
-                                    is_licensed
-                                } else {
-                                    false
-                                }
-                            }
-                            Err(err) => {
-                                trc::error!(err.details("Failed to reload configuration."));
-                                false
-                            }
-                        };
-
-                        if is_licensed {
-                            license_retry = LICENSE_RETRY_MIN;
-                        } else if has_license_api_key(&server).await {
-                            trc::event!(
-                                Server(trc::ServerEvent::Licensing),
-                                Details = "Enterprise license renewal failed, retrying",
-                                NextRetry = trc::Value::Timestamp(now() + license_retry.as_secs()),
-                            );
-                            queue.schedule(Instant::now() + license_retry, Event::RenewLicense);
-                            license_retry = (license_retry * 2).min(LICENSE_RETRY_MAX);
-                        }
-                    } // SPDX-SnippetEnd
                 }
             }
 
@@ -775,37 +404,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
         }
     });
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-const LICENSE_RETRY_MIN: Duration = Duration::from_secs(300);
-#[cfg(feature = "enterprise")]
-const LICENSE_RETRY_MAX: Duration = Duration::from_secs(3600);
-#[cfg(feature = "enterprise")]
-const INTERNAL_METRICS_UNLICENSED_POLL: Duration = Duration::from_secs(300);
-
-#[cfg(feature = "enterprise")]
-async fn has_license_api_key(server: &common::Server) -> bool {
-    match server
-        .registry()
-        .object::<registry::schema::structs::Enterprise>(types::id::Id::singleton())
-        .await
-    {
-        Ok(enterprise) => enterprise.is_some_and(|enterprise| {
-            !matches!(
-                enterprise.api_key,
-                registry::schema::structs::SecretKeyOptional::None
-            )
-        }),
-        Err(err) => {
-            trc::error!(err.details("Failed to read Enterprise settings."));
-            false
-        }
-    }
-}
-// SPDX-SnippetEnd
 
 impl Queue {
     pub fn schedule(&mut self, due: Instant, event: Event) {
@@ -860,18 +458,6 @@ impl Event {
             Event::TrainSpamClassifier => "trainSpamClassifier",
             Event::CheckExternalPublicKeys => "checkExternalPublicKeys",
             Event::RenewNodeIdLease => "renewNodeIdLease",
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <info@stalwartlabs.com>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Event::InternalMetrics => "internalMetrics",
-            #[cfg(feature = "enterprise")]
-            Event::AlertMetrics => "alertMetrics",
-            #[cfg(feature = "enterprise")]
-            Event::RenewLicense => "renewLicense",
-            #[cfg(feature = "enterprise")]
-            Event::RepairBlobMirror => "repairBlobMirror",
-            // SPDX-SnippetEnd
         }
     }
 }

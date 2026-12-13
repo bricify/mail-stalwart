@@ -28,12 +28,6 @@ const CANDIDATE_OVERSCAN: usize = 4;
 const ITEM_OVERSCAN: usize = 4;
 const MAX_DELETE_CLAUSES: usize = 256;
 const MAX_FLUSH_TEXT_BYTES: usize = 128 * 1024 * 1024;
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-const REINDEX_CHUNK_SIZE: usize = 10000;
-// SPDX-SnippetEnd
 const REINDEX_QUEUE_RATE: u64 = 10_000;
 const MIN_RETRY_DELAY: u64 = 30;
 const MAX_RETRY_DELAY: u64 = 30 * 60;

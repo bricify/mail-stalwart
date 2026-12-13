@@ -379,12 +379,6 @@ pub enum Store {
     #[cfg(feature = "rocks")]
     RocksDb(Arc<backend::rocksdb::RocksDbStore>),
     Ephemeral(Arc<EphemeralStore>),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-    SQLReadReplica(Arc<backend::composite::read_replica::SQLReadReplica>),
-    // SPDX-SnippetEnd
     #[default]
     None,
 }
@@ -397,14 +391,6 @@ pub enum BlobStore {
     S3(Arc<backend::s3::S3Store>),
     #[cfg(feature = "azure")]
     Azure(Arc<backend::azure::AzureStore>),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    Sharded(Arc<backend::composite::sharded_blob::ShardedBlob>),
-    #[cfg(feature = "enterprise")]
-    Mirrored(Arc<backend::composite::mirrored_blob::MirroredBlob>),
-    // SPDX-SnippetEnd
 }
 
 #[derive(Clone)]
@@ -414,12 +400,6 @@ pub enum SearchStore {
     PostgreSQL(Arc<backend::postgres::PostgresStore>),
     #[cfg(feature = "mysql")]
     MySQL(Arc<backend::mysql::MysqlStore>),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-    SQLReadReplica(Arc<backend::composite::read_replica::SQLReadReplica>),
-    // SPDX-SnippetEnd
     ElasticSearch(Arc<ElasticSearchStore>),
     MeiliSearch(Arc<MeiliSearchStore>),
 }
@@ -434,12 +414,6 @@ pub enum InMemoryStore {
     Keep(Arc<backend::keep::KeepStore>),
     Http(Arc<HttpStore>),
     Static(Arc<StaticMemoryStore>),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    Sharded(Arc<backend::composite::sharded_lookup::ShardedInMemory>),
-    // SPDX-SnippetEnd
 }
 
 #[derive(Clone)]
@@ -448,12 +422,6 @@ pub enum CacheSwapStore {
     Redis(Arc<backend::redis::RedisStore>),
     #[cfg(feature = "keep")]
     Keep(backend::keep::swap::KeepSwapClient),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(all(feature = "enterprise", feature = "redis"))]
-    Sharded(Arc<backend::composite::sharded_lookup::ShardedInMemory>),
-    // SPDX-SnippetEnd
 }
 
 #[derive(Clone)]
@@ -917,12 +885,6 @@ impl Store {
         match self {
             #[cfg(feature = "postgres")]
             Store::PostgreSQL(store) => store.is_responsive(),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Store::SQLReadReplica(store) => store.is_responsive(),
-            // SPDX-SnippetEnd
             _ => true,
         }
     }
@@ -948,7 +910,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             (Store::RocksDb(a), Store::RocksDb(b)) => Arc::ptr_eq(a, b),
             (Store::Ephemeral(a), Store::Ephemeral(b)) => Arc::ptr_eq(a, b),
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
+            #[cfg(any())]
             (Store::SQLReadReplica(a), Store::SQLReadReplica(b)) => Arc::ptr_eq(a, b),
             (Store::None, Store::None) => true,
             _ => false,
@@ -964,12 +926,6 @@ impl Store {
             Store::PostgreSQL(_) => true,
             #[cfg(feature = "mysql")]
             Store::MySQL(_) => true,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Store::SQLReadReplica(_) => true,
-            // SPDX-SnippetEnd
             _ => false,
         }
     }
@@ -1010,12 +966,6 @@ impl Store {
         match self {
             #[cfg(feature = "postgres")]
             Store::PostgreSQL(_) => true,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", feature = "postgres"))]
-            Store::SQLReadReplica(store) => store.primary_store().is_postgresql(),
-            // SPDX-SnippetEnd
             _ => false,
         }
     }
@@ -1024,28 +974,6 @@ impl Store {
     pub fn is_ephemeral(&self) -> bool {
         matches!(self, Self::Ephemeral(_))
     }
-
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    pub fn downgrade_store(self) -> Self {
-        match self {
-            #[cfg(any(feature = "postgres", feature = "mysql"))]
-            Store::SQLReadReplica(store) => store.primary_store().clone(),
-            other => other,
-        }
-    }
-
-    #[cfg(feature = "enterprise")]
-    pub fn is_enterprise(&self) -> bool {
-        match self {
-            #[cfg(any(feature = "postgres", feature = "mysql"))]
-            Store::SQLReadReplica(_) => true,
-            _ => false,
-        }
-    }
-    // SPDX-SnippetEnd
 }
 
 impl std::fmt::Debug for Store {
@@ -1063,12 +991,6 @@ impl std::fmt::Debug for Store {
             Self::RocksDb(_) => f.debug_tuple("RocksDb").finish(),
             Self::Ephemeral(_) => f.debug_tuple("Ephemeral").finish(),
 
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Self::SQLReadReplica(_) => f.debug_tuple("SQLReadReplica").finish(),
-            // SPDX-SnippetEnd
             Self::None => f.debug_tuple("None").finish(),
         }
     }

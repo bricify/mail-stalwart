@@ -47,14 +47,8 @@ impl LdapDirectory {
                     .client_config(config.allow_invalid_certs)?,
             ));
         }
-        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        #[allow(unused_mut)]
         let mut urls = vec![config.url];
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        urls.extend(config.url_failover.into_inner());
-        // SPDX-SnippetEnd
         let servers = Arc::new(LdapServers::new(urls.into_boxed_slice()));
         let bind_manager = config
             .bind_authentication

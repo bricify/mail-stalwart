@@ -88,7 +88,7 @@ impl PrincipalPropSearch for Server {
         Ok(HttpResponse::new(StatusCode::MULTI_STATUS).with_xml_body(response.to_string()))
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn principal_property_matches(
         &self,
         access_token: &AccessToken,
@@ -106,19 +106,6 @@ impl PrincipalPropSearch for Server {
                         .await
                         .caused_by(trc::location!())?
                     {
-                        // SPDX-SnippetBegin
-                        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                        // SPDX-License-Identifier: LicenseRef-SEL
-                        #[cfg(feature = "enterprise")]
-                        let is_allowed = access_token.tenant_id().is_none()
-                            || self
-                                .account(account_id)
-                                .await
-                                .caused_by(trc::location!())?
-                                .id_tenant
-                                == access_token.tenant_id();
-                        // SPDX-SnippetEnd
-                        #[cfg(not(feature = "enterprise"))]
                         let is_allowed = true;
                         if is_allowed {
                             matches.insert(account_id);
@@ -140,12 +127,6 @@ impl PrincipalPropSearch for Server {
                     return Ok(RoaringBitmap::new());
                 };
                 let query = RegistryQuery::new(ObjectType::Account);
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                let query = query.with_tenant(access_token.tenant_id());
-                // SPDX-SnippetEnd
                 return self
                     .registry()
                     .query::<RoaringBitmap>(query.equal(*property, *value))
@@ -161,12 +142,6 @@ impl PrincipalPropSearch for Server {
         }
 
         let query = RegistryQuery::new(ObjectType::Account);
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let query = query.with_tenant(access_token.tenant_id());
-        // SPDX-SnippetEnd
         self.registry()
             .query::<RoaringBitmap>(query.text(Property::Text, text))
             .await

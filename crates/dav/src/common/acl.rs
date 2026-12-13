@@ -315,7 +315,7 @@ impl DavAclHandler for Server {
         Ok(HttpResponse::new(StatusCode::MULTI_STATUS).with_xml_body(response.to_string()))
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn validate_and_map_aces(
         &self,
         access_token: &AccessToken,
@@ -330,12 +330,6 @@ impl DavAclHandler for Server {
             )));
         }
         let mut grants = Vec::with_capacity(acl.aces.len());
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut owner_tenant_id = None;
-        // SPDX-SnippetEnd
         for ace in acl.aces {
             if ace.invert {
                 return Err(DavError::Condition(DavErrorCondition::new(
@@ -466,7 +460,7 @@ impl DavAclHandler for Server {
                     ))
                 })?;
 
-            #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+            #[allow(unused_variables)]
             let grantee = self
                 .try_account(principal_id)
                 .await
@@ -477,51 +471,6 @@ impl DavAclHandler for Server {
                         BaseCondition::RecognizedPrincipal,
                     ))
                 })?;
-
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            {
-                let grantee_tenant_id = grantee.tenant_id();
-                let owner_tenant_id = match owner_tenant_id {
-                    Some(tenant_id) => tenant_id,
-                    None if access_token.is_account_id(owner_id) => {
-                        *owner_tenant_id.insert(access_token.tenant_id())
-                    }
-                    None => *owner_tenant_id.insert(
-                        self.account(owner_id)
-                            .await
-                            .caused_by(trc::location!())?
-                            .tenant_id(),
-                    ),
-                };
-                if grantee_tenant_id != owner_tenant_id {
-                    if privileges.iter().all(|privilege| {
-                        matches!(
-                            privilege,
-                            Privilege::ScheduleDeliver
-                                | Privilege::ScheduleSend
-                                | Privilege::ScheduleDeliverInvite
-                                | Privilege::ScheduleSendInvite
-                                | Privilege::ScheduleDeliverReply
-                                | Privilege::ScheduleSendReply
-                                | Privilege::ScheduleQueryFreeBusy
-                                | Privilege::ScheduleSendFreeBusy
-                                | Privilege::ReadCurrentUserPrivilegeSet
-                                | Privilege::ReadAcl
-                                | Privilege::Unlock
-                        )
-                    }) {
-                        continue;
-                    }
-                    return Err(DavError::Condition(DavErrorCondition::new(
-                        StatusCode::FORBIDDEN,
-                        BaseCondition::AllowedPrincipal,
-                    )));
-                }
-            }
-            // SPDX-SnippetEnd
 
             grants.push(AclGrant {
                 account_id: principal_id,

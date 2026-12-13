@@ -235,7 +235,7 @@ impl PrincipalGet for Server {
         Ok(response)
     }
 
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))]
+    #[allow(unused_variables)]
     async fn visible_mailing_list(
         &self,
         access_token: &AccessToken,
@@ -249,16 +249,6 @@ impl PrincipalGet for Server {
         else {
             return Ok(None);
         };
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if access_token.tenant_id().is_some_and(|tenant_id| {
-            list.member_tenant_id.map(|id| id.document_id()) != Some(tenant_id)
-        }) {
-            return Ok(None);
-        }
-        // SPDX-SnippetEnd
         let Some(domain) = self
             .domain_by_id(list.domain_id.document_id())
             .await
@@ -275,10 +265,7 @@ impl PrincipalGet for Server {
         }))
     }
 
-    #[cfg_attr(
-        not(feature = "enterprise"),
-        allow(unused_variables, clippy::let_and_return)
-    )]
+    #[allow(unused_variables, clippy::let_and_return)]
     async fn visible_principal(
         &self,
         access_token: &AccessToken,
@@ -288,18 +275,6 @@ impl PrincipalGet for Server {
             .try_account(principal_id)
             .await
             .caused_by(trc::location!());
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let account = account.map(|account| {
-            account.filter(|account| {
-                access_token
-                    .tenant_id()
-                    .is_none_or(|tenant_id| account.tenant_id() == Some(tenant_id))
-            })
-        });
-        // SPDX-SnippetEnd
         account
     }
 }

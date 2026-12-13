@@ -26,12 +26,6 @@ impl Task {
             Task::DmarcReport(task) => task.status = status,
             Task::TlsReport(task) => task.status = status,
             Task::DmarcReportWindow(task) | Task::TlsReportWindow(task) => task.status = status,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::RestoreArchivedItem(task) => task.status = status,
-            // SPDX-SnippetEnd
             Task::DestroyAccount(task) => task.status = status,
             Task::AccountMaintenance(task) => task.status = status,
             Task::StoreMaintenance(task) => task.status = status,
@@ -39,12 +33,6 @@ impl Task {
             Task::AcmeRenewal(task) => task.status = status,
             Task::DkimManagement(task) => task.status = status,
             Task::DnsManagement(task) => task.status = status,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::TenantMaintenance(task) => task.status = status,
-            // SPDX-SnippetEnd
             Task::ShareRevokeCleanup(task) => task.status = status,
             Task::ExternalPublicKeyMaintenance(task) => task.status = status,
             Task::BlobRecode(task) => task.status = status,
@@ -60,12 +48,6 @@ impl Task {
             Task::DmarcReport(task) => &task.status,
             Task::TlsReport(task) => &task.status,
             Task::DmarcReportWindow(task) | Task::TlsReportWindow(task) => &task.status,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::RestoreArchivedItem(task) => &task.status,
-            // SPDX-SnippetEnd
             Task::DestroyAccount(task) => &task.status,
             Task::AccountMaintenance(task) => &task.status,
             Task::StoreMaintenance(task) => &task.status,
@@ -73,12 +55,6 @@ impl Task {
             Task::AcmeRenewal(task) => &task.status,
             Task::DkimManagement(task) => &task.status,
             Task::DnsManagement(task) => &task.status,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::TenantMaintenance(task) => &task.status,
-            // SPDX-SnippetEnd
             Task::ShareRevokeCleanup(task) => &task.status,
             Task::ExternalPublicKeyMaintenance(task) => &task.status,
             Task::BlobRecode(task) => &task.status,
@@ -113,12 +89,6 @@ impl Task {
             Task::TlsReport(_) => Permission::TaskTlsReport,
             Task::DmarcReportWindow(_) => Permission::TaskDmarcReportWindow,
             Task::TlsReportWindow(_) => Permission::TaskTlsReportWindow,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::RestoreArchivedItem(_) => Permission::TaskRestoreArchivedItem,
-            // SPDX-SnippetEnd
             Task::DestroyAccount(_) => Permission::TaskDestroyAccount,
             Task::AccountMaintenance(_) => Permission::TaskAccountMaintenance,
             Task::StoreMaintenance(_) => Permission::TaskStoreMaintenance,
@@ -126,12 +96,6 @@ impl Task {
             Task::AcmeRenewal(_) => Permission::TaskAcmeRenewal,
             Task::DkimManagement(_) => Permission::TaskDkimManagement,
             Task::DnsManagement(_) => Permission::TaskDnsManagement,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::TenantMaintenance(_) => Permission::TaskTenantMaintenance,
-            // SPDX-SnippetEnd
             Task::ShareRevokeCleanup(_) => Permission::TaskShareRevokeCleanup,
             Task::ExternalPublicKeyMaintenance(_) => Permission::TaskExternalPublicKeyMaintenance,
             Task::BlobRecode(_) => Permission::TaskBlobRecode,
@@ -149,14 +113,6 @@ impl Task {
             Task::AccountMaintenance(task) => {
                 Some((task.maintenance_type.to_id(), task.account_id.id()))
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            Task::TenantMaintenance(task) => {
-                Some((task.maintenance_type.to_id(), task.tenant_id.id()))
-            }
-            // SPDX-SnippetEnd
             Task::StoreMaintenance(task) => match (task.maintenance_type, task.shard_index) {
                 (TaskStoreMaintenanceType::PurgeBlob, Some(shard_index)) => {
                     Some((task.maintenance_type.to_id(), shard_index))
@@ -170,14 +126,6 @@ impl Task {
                     | TaskStoreMaintenanceType::ResetUserQuotas,
                     _,
                 ) => Some((task.maintenance_type.to_id(), u64::MAX)),
-                // SPDX-SnippetBegin
-                // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-                // SPDX-License-Identifier: LicenseRef-SEL
-                #[cfg(feature = "enterprise")]
-                (TaskStoreMaintenanceType::RepairBlobMirror, _) => {
-                    Some((task.maintenance_type.to_id(), u64::MAX))
-                }
-                // SPDX-SnippetEnd
                 _ => None,
             },
             Task::SpamFilterMaintenance(task) => match task.maintenance_type {

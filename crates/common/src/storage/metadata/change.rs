@@ -68,12 +68,6 @@ impl ContainerChange {
     ) -> MetadataWrite {
         MetadataWrite {
             account_id: owner.id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            tenant_id: owner.id_tenant,
-            // SPDX-SnippetEnd
             collection,
             previous: self.previous,
             next: self.next,
@@ -91,12 +85,6 @@ impl ContainerChange {
         PrivateMetadataWrite {
             owner_id,
             viewer_id: viewer.id,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            viewer_tenant_id: viewer.id_tenant,
-            // SPDX-SnippetEnd
             collection,
             previous: self.previous,
             next: self.next,

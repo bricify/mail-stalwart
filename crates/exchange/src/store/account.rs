@@ -401,23 +401,6 @@ impl ExchangeAccountStore for Server {
         access_token: &AccessToken,
         account_id: u32,
     ) -> trc::Result<QuotaOwner> {
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        {
-            let tenant_id = if access_token.account_id() == account_id {
-                access_token.tenant_id()
-            } else {
-                self.account(account_id)
-                    .await
-                    .caused_by(trc::location!())?
-                    .id_tenant
-            };
-            Ok(QuotaOwner::new(account_id, tenant_id))
-        }
-        // SPDX-SnippetEnd
-        #[cfg(not(feature = "enterprise"))]
         {
             let _ = access_token;
             Ok(QuotaOwner::new(account_id))

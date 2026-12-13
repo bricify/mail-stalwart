@@ -23,7 +23,5 @@ zmij = "1.0.23"
 hashify = "0.3"
 
 [features]
-enterprise = ["trc/enterprise"]
-
 [lints]
 workspace = true

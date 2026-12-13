@@ -321,14 +321,6 @@ impl EmailConfig {
                     .collect(),
             );
         }
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if search.index_telemetry {
-            index_fields.insert(SearchIndex::Tracing, AHashSet::new());
-        }
-        // SPDX-SnippetEnd
 
         let header_count = (email.max_header_count as usize).min(MAX_HEADER_ENTRIES);
         if header_count < email.max_header_count as usize {

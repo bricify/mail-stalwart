@@ -31,12 +31,6 @@ use registry::{
     },
     types::{EnumImpl, id::ObjectId},
 };
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use registry::schema::structs::ArchivedItem;
-// SPDX-SnippetEnd
 use std::time::{Duration, Instant};
 use store::{
     Deserialize, IterateParams, SerializeInfallible, U64_LEN, ValueKey,
@@ -183,17 +177,6 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     server.store().write_batch(&mut batch).await?;
 
     // Remove archived items
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    destroy_temporary_items(server, account_id, ObjectType::ArchivedItem, |value| {
-        let item = ArchivedItem::deserialize(value)?;
-        let until = item.archived_until().timestamp() as u64;
-        Ok((item.into_blob_id().hash, until))
-    })
-    .await?;
-    // SPDX-SnippetEnd
 
     // Remove spam training samples
     destroy_temporary_items(

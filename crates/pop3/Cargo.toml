@@ -20,7 +20,5 @@ memchr = "2.8"
 itoa = "1"
 
 [features]
-enterprise = ["store/enterprise", "common/enterprise", "directory/enterprise", "utils/enterprise", "trc/enterprise", "email/enterprise", "registry/enterprise"]
-
 [lints]
 workspace = true

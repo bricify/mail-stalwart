@@ -23,3 +23,5 @@ The GHCR workflow uses upstream `Dockerfile.build` (Cargo Chef and Zig) with the
 The first build after this migration warms a new cache and cannot reuse the old Dockerfile's compiled layers. Later source edits can reuse unchanged dependencies and cacheable compiler work. Final linking and affected crates still need work; this is not a guarantee of instant incremental builds. WebUI-only changes stay outside the Rust source context. Changes to Rust versions, flags, features or dependencies can invalidate compiler caches.
 
 The production deployment remains pinned to its previously verified image until explicitly updated.
+
+The release gate rejects SEL-only server/WebUI source and enterprise Cargo feature definitions before compilation. The bundled WebUI also audits the modules entering its production bundle. See COMMUNITY.md for the branch and license policy.

@@ -9,7 +9,7 @@ use registry::{
     schema::structs::{MtaRelayAuthBasic, SecretKey, SecretKeyOptional},
 };
 
-#[cfg(feature = "enterprise")]
+#[cfg(any())]
 use registry::types::{datetime::UTCDateTime, map::Map};
 
 const MTA_ROUTE_RELAY: u16 = 1;
@@ -34,17 +34,6 @@ impl RetiredSlot {
         block.has(self.slot) && block.flag(self.flag)
     }
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-impl RetiredSlot {
-    pub const DOMAIN_LOGO: Self = Self::new(5, 2);
-    pub const TENANT_LOGO: Self = Self::new(2, 0);
-    pub const ENTERPRISE_LOGO: Self = Self::new(2, 0);
-}
-// SPDX-SnippetEnd
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum LegacyRelayAuth {
@@ -90,64 +79,6 @@ impl LegacyRelayAuth {
         })
     }
 }
-
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-pub(super) fn domain_logo(bytes: &[u8]) -> Option<String> {
-    let mut stream = PickledStream::new(bytes)?;
-    let block = stream.open_block()?;
-    if !RetiredSlot::DOMAIN_LOGO.is_set(&block) {
-        return None;
-    }
-    if block.has(0) {
-        skip_string(&mut stream)?;
-    }
-    if block.has(1) {
-        Map::<String>::unpickle(&mut stream)?;
-    }
-    if block.has(3) {
-        UTCDateTime::unpickle(&mut stream)?;
-    }
-    if block.has(4) && block.flag(1) {
-        skip_string(&mut stream)?;
-    }
-    String::unpickle(&mut stream)
-}
-
-#[cfg(feature = "enterprise")]
-pub(super) fn tenant_logo(bytes: &[u8]) -> Option<String> {
-    let mut stream = PickledStream::new(bytes)?;
-    let block = stream.open_block()?;
-    if !RetiredSlot::TENANT_LOGO.is_set(&block) {
-        return None;
-    }
-    if block.has(0) {
-        skip_string(&mut stream)?;
-    }
-    if block.has(1) {
-        UTCDateTime::unpickle(&mut stream)?;
-    }
-    String::unpickle(&mut stream)
-}
-
-#[cfg(feature = "enterprise")]
-pub(super) fn enterprise_logo(bytes: &[u8]) -> Option<String> {
-    let mut stream = PickledStream::new(bytes)?;
-    let block = stream.open_block()?;
-    if !RetiredSlot::ENTERPRISE_LOGO.is_set(&block) {
-        return None;
-    }
-    if block.has(0) {
-        SecretKeyOptional::unpickle(&mut stream)?;
-    }
-    if block.has(1) {
-        SecretKeyOptional::unpickle(&mut stream)?;
-    }
-    String::unpickle(&mut stream)
-}
-// SPDX-SnippetEnd
 
 fn skip_string(stream: &mut PickledStream<'_>) -> Option<()> {
     let len = usize::try_from(stream.read_varint()?).ok()?;

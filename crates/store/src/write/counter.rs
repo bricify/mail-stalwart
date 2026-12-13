@@ -39,12 +39,6 @@ pub(crate) enum CounterKey {
         counter: AccountCounter,
     },
     Queue(QueueCounter),
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    #[cfg(feature = "enterprise")]
-    Tenant(u32),
-    // SPDX-SnippetEnd
 }
 
 #[derive(Debug)]
@@ -73,12 +67,6 @@ impl CounterKey {
             ValueClass::Queue(QueueClass::QuotaSize(key)) => {
                 return Some(CounterKey::Queue(QueueCounter::Size(*key)));
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            ValueClass::TenantQuota(tenant_id) => return Some(CounterKey::Tenant(*tenant_id)),
-            // SPDX-SnippetEnd
             _ => return None,
         };
         Some(CounterKey::account(account_id, counter))
@@ -99,12 +87,6 @@ impl CounterKey {
                 counter,
             } => (counter.into(), account_id),
             CounterKey::Queue(counter) => (counter.into(), 0),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            CounterKey::Tenant(tenant_id) => (ValueClass::TenantQuota(tenant_id), 0),
-            // SPDX-SnippetEnd
         }
     }
 
@@ -133,17 +115,6 @@ impl CounterKey {
             CounterKey::Queue(QueueCounter::Size(key)) => {
                 (CounterKind::QueueQuotaSize.byte(), 0, 0, key)
             }
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(feature = "enterprise")]
-            CounterKey::Tenant(tenant_id) => (
-                CounterKind::TenantQuota.byte(),
-                tenant_id,
-                0,
-                Hash128::default(),
-            ),
-            // SPDX-SnippetEnd
         }
     }
 }

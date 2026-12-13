@@ -34,12 +34,6 @@ use common::{
 use compact_str::CompactString;
 use std::{fmt::Write, future::Future, vec};
 
-// SPDX-SnippetBegin
-// SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-// SPDX-License-Identifier: LicenseRef-SEL
-#[cfg(feature = "enterprise")]
-use crate::analysis::ai::SpamFilterAnalyzeAi;
-// SPDX-SnippetEnd
 use utils::glob::GlobMap;
 
 pub trait SpamFilterAnalyzeScore: Sync + Send {
@@ -245,16 +239,6 @@ impl SpamFilterAnalyzeScore for Server {
         // Provisional score
         let scores = &self.core.spam.lists.scores;
         let mut acc = ScoreAccumulator::new(&ctx.result, scores);
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-
-        // AI classification
-        #[cfg(feature = "enterprise")]
-        self.spam_filter_analyze_ai(ctx, &mut acc).await;
-
-        // SPDX-SnippetEnd
 
         // User-defined rules that depend on AI tags
         if acc.decision().is_none() && !self.core.spam.rules.after_ai.is_empty() {

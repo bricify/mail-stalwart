@@ -83,19 +83,11 @@ async fn async_main() -> ExitCode {
     init.bootstrap.log_errors();
     init.bootstrap.log_warnings();
 
-    // SPDX-SnippetBegin
-    // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-    // SPDX-License-Identifier: LicenseRef-SEL
-    // Log licensing information
-    #[cfg(feature = "enterprise")]
-    init.inner.build_server().log_license_details();
-    // SPDX-SnippetEnd
-
     #[cfg(feature = "dev_mode")]
     if std::env::var("INSERT_TEST_DATA").is_ok() {
         let server = init.inner.build_server();
         test_data::insert_test_data(&server).await;
-        #[cfg(feature = "enterprise")]
+        #[cfg(any())]
         server.insert_test_metrics().await;
     }
 

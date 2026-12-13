@@ -847,7 +847,7 @@ async fn write_queue_index(
 }
 
 fn delete_email_metadata(
-    #[cfg_attr(not(feature = "enterprise"), allow(unused_variables))] server: &Server,
+    #[allow(unused_variables)] server: &Server,
     batch: &mut BatchBuilder,
     account_id: u32,
     document_id: u32,
@@ -869,59 +869,6 @@ fn delete_email_metadata(
                 }
             };
             metadata.unindex(batch, &thread_subject);
-
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-
-            // Hold blob for undeletion
-            #[cfg(feature = "enterprise")]
-            {
-                if let Some(undelete_retention) = server.deleted_items_retention(Collection::Email)
-                {
-                    use email::message::metadata::{AddressHeader, Mailbox, Occurrence};
-                    use registry::{
-                        schema::structs::{ArchivedEmail, ArchivedItem},
-                        types::datetime::UTCDateTime,
-                    };
-                    use store::write::now;
-                    use types::blob::BlobId;
-
-                    let envelope = metadata.root().envelope();
-                    let describe = |mailbox: Mailbox<'_>| match (mailbox.address, mailbox.name) {
-                        (Some(address), Some(name)) => Some(format!("{name} <{address}>")),
-                        (Some(address), None) => Some(address.into()),
-                        (None, Some(name)) => Some(name.into()),
-                        (None, None) => None,
-                    };
-                    let from = envelope
-                        .addresses(AddressHeader::From, Occurrence::Last)
-                        .first()
-                        .and_then(describe);
-                    let subject = envelope.subject().map(Into::into);
-                    let date = envelope.datetime().map(|date| date.to_timestamp());
-
-                    let until = now() + undelete_retention.as_secs();
-                    let blob_hash = metadata.blob_hash();
-                    let blob_size = metadata.blob_size() as u64;
-
-                    let item = ArchivedItem::Email(ArchivedEmail {
-                        account_id: account_id.into(),
-                        blob_id: BlobId::new(blob_hash.clone(), Default::default()),
-                        archived_until: UTCDateTime::from_timestamp(until as i64),
-                        archived_at: UTCDateTime::now(),
-                        from: from.unwrap_or_default(),
-                        received_at: date
-                            .map(UTCDateTime::from_timestamp)
-                            .unwrap_or_else(UTCDateTime::now),
-                        subject: subject.unwrap_or_default(),
-                        size: blob_size,
-                    });
-                    server.archive_item(batch, account_id, blob_hash, blob_size, until, &item);
-                }
-            }
-
-            // SPDX-SnippetEnd
         }
         None => {
             trc::event!(

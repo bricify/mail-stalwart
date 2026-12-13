@@ -65,12 +65,6 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(_) => "rocksdb",
             Self::Ephemeral(_) => "ephemeral",
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Self::SQLReadReplica(_) => "read_replica",
-            // SPDX-SnippetEnd
             Self::None => "none",
         }
     }
@@ -83,12 +77,6 @@ impl Store {
             Self::MySQL(_) => POINT_SCAN_GAP,
             #[cfg(feature = "rocks")]
             Self::RocksDb(_) => ROCKSDB_SCAN_GAP,
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Self::SQLReadReplica(_) => POINT_SCAN_GAP,
-            // SPDX-SnippetEnd
             _ => MAX_SCAN_GAP,
         }
     }
@@ -101,12 +89,6 @@ impl Store {
             Self::MySQL(_) => ReadShape::Keys,
             #[cfg(feature = "foundation")]
             Self::FoundationDb(_) => ReadShape::Ranges(POINT_SCAN_GAP),
-            // SPDX-SnippetBegin
-            // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-            // SPDX-License-Identifier: LicenseRef-SEL
-            #[cfg(all(feature = "enterprise", any(feature = "postgres", feature = "mysql")))]
-            Self::SQLReadReplica(_) => ReadShape::Keys,
-            // SPDX-SnippetEnd
             _ => ReadShape::Ranges(self.scan_gap()),
         }
     }

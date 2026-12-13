@@ -70,42 +70,11 @@ impl PostgresStore {
         let ts_configs = discover_ts_configs(&primary_pool).await;
         let sql = Arc::new(SqlStatements::new());
 
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        let mut replicas = vec![];
-        #[cfg(feature = "enterprise")]
-        for replica in config.read_replicas {
-            let mut cfg = cfg.clone();
-            cfg.dbname = replica.database.into();
-            cfg.host = replica.host.into();
-            cfg.user = replica.auth_username;
-            cfg.password = replica.auth_secret.secret().await?.map(|v| v.into_owned());
-            cfg.port = (replica.port as u16).into();
-            cfg.options = replica.options;
-            replicas.push(Store::PostgreSQL(Arc::new(PostgresStore {
-                conn_pool: create_pool(&cfg, tls.clone(), response_timeout)?,
-                ts_configs: ts_configs.clone(),
-                sql: sql.clone(),
-            })));
-        }
-        // SPDX-SnippetEnd
-
         let primary = Store::PostgreSQL(Arc::new(PostgresStore {
             conn_pool: primary_pool,
             ts_configs,
             sql,
         }));
-
-        // SPDX-SnippetBegin
-        // SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
-        // SPDX-License-Identifier: LicenseRef-SEL
-        #[cfg(feature = "enterprise")]
-        if !replicas.is_empty() {
-            return backend::composite::read_replica::SQLReadReplica::open(primary, replicas);
-        }
-        // SPDX-SnippetEnd
 
         Ok(primary)
     }
