@@ -1,6 +1,6 @@
 # Bricify Mail first release
 
-Status: implementation and local verification complete; Linux CI verification pending. Production remains on the previously accepted community image.
+Status: implementation, local browser acceptance and final Linux CI verification complete. Production remains on the previously accepted community image.
 
 ## Scope
 
@@ -70,3 +70,5 @@ pinned WebUI and the official Mozilla sccache action using GitHub cache API v2. 
 retains its Cargo Chef/Zig/sccache cache scheme and now pins the new WebUI when
 this feature is promoted. Optional independent host monitoring is described in
 [MAIL-HEALTH-WATCH.md](MAIL-HEALTH-WATCH.md).
+
+Final Linux verification: [run 49123608951](https://github.com/bricify/mail-stalwart/actions/runs/49123608951) passed for code commit `9aa0c3b94a0bd7864a10a5ab29c74d1cbd34d218` with the pinned WebUI above. The full run took 9m23s; the SQLite server build took 3m49s. Compiler cache reuse was 96.83% (Rust 93.20%), with zero cache write errors. Source, unit/store, WebUI, real HTTP/restart and monitoring image checks all passed. This records source readiness, not a production deployment.
