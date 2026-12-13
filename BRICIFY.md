@@ -8,7 +8,7 @@ For an existing installation, edit the Stalwart Web Interface application under 
 
 The WebUI adds All mail for administrators with `impersonate`, `sysAccountQuery`, `sysAccountGet`, `jmapEmailQuery`, and `jmapEmailGet` permissions. It lists stored user and group mailbox messages, searches their contents, and reads bodies and attachments. A copy stored in two mailboxes appears twice. Deleted messages and historical SMTP delivery events are outside this view.
 
-Community navigation omits Enterprise-only pages, empty parent groups, unavailable row actions and fields. The full server schema is retained so existing settings survive form edits.
+Community navigation omits Enterprise-only pages, empty parent groups, unavailable row actions and fields. Only the upstream community schema is distributed; the full proprietary schema is removed.
 
 To build a different WebUI revision, manually run the image workflow with its `webui_ref` input. The default WebUI commit is pinned in the workflow for repeatable builds. Source checkouts used for local Docker builds must provide a `webui` build context containing `webui.zip`, for example `docker buildx build --build-context webui=/path/to/bundle .`.
 
