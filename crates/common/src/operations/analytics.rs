@@ -249,6 +249,25 @@ fn event_order(row: &Value) -> (u64, u64) {
     )
 }
 
+/// Only outcomes emitted for an individual recipient may change its delivery state.
+/// Queue scheduling can follow a successful DSN (for another recipient, a later DSN
+/// or cleanup). Old persisted scheduling rows may still carry `deferred`, so their
+/// generic status must never override an explicit delivery acknowledgement.
+fn recipient_outcome(row: &Value) -> Option<&str> {
+    if row["recipientScope"] != "event" {
+        return None;
+    }
+    match row["event"].as_str()? {
+        "delivery.delivered" | "delivery.dsn-success" => Some("transportAccepted"),
+        "delivery.dsn-temp-fail" => Some("deferred"),
+        "delivery.dsn-perm-fail" | "delivery.failed" => Some("failed"),
+        "delivery.rcpt-to-failed" | "delivery.rcpt-to-rejected" => row["status"]
+            .as_str()
+            .filter(|status| matches!(*status, "failed" | "rejected" | "deferred")),
+        _ => None,
+    }
+}
+
 fn summarize_messages(
     incoming: &[Value],
     outgoing: &[Value],
@@ -281,11 +300,11 @@ fn summarize_messages(
         let recipients = addresses.iter().filter_map(Value::as_str).map(|address| {
             // Old traces may have envelope addresses filled into absent event recipients.
             // Require explicit recipient-scoped evidence; never infer delivery of all CCs.
-            let latest = events.iter().rev().find(|r| {
-                r["recipientScope"] == "event" && r["to"].as_array().is_some_and(|to|to.iter().any(|v|v.as_str()==Some(address)))
-                    && matches!(r["status"].as_str(),Some("transportAccepted"|"failed"|"rejected"|"deferred"))
+            let latest = events.iter().rev().find_map(|r| {
+                r["to"].as_array().is_some_and(|to|to.iter().any(|v|v.as_str()==Some(address)))
+                    .then(|| recipient_outcome(r).map(|status| (*r,status))).flatten()
             });
-            json!({"address":address,"status":latest.map(|r|r["status"].as_str().unwrap()).unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"}),"lastEventAt":latest.map(|r|r["createdAt"].clone()).unwrap_or_else(||source["createdAt"].clone())})
+            json!({"address":address,"status":latest.map(|(_,status)|status).unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"}),"lastEventAt":latest.map(|(r,_)|r["createdAt"].clone()).unwrap_or_else(||source["createdAt"].clone())})
         }).collect::<Vec<_>>();
         let statuses = recipients.iter().filter_map(|r|r["status"].as_str()).collect::<HashSet<_>>();
         let status = if statuses.len()>1 {"partial"} else {statuses.into_iter().next().unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"})};
@@ -342,9 +361,9 @@ mod tests {
         let accepted = json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":100,"durability":"transactional","direction":"outbound","to":["a@example.org","b@example.org"],"status":"accepted"});
         let events = vec![
             accepted.clone(),
-            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":110,"to":["a@example.org"],"recipientScope":"event","status":"deferred"}),
-            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":120,"to":["a@example.org"],"recipientScope":"event","status":"transportAccepted"}),
-            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":125,"to":["b@example.org"],"recipientScope":"event","status":"failed"}),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":110,"to":["a@example.org"],"recipientScope":"event","event":"delivery.dsn-temp-fail","status":"deferred"}),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":120,"to":["a@example.org"],"recipientScope":"event","event":"delivery.delivered","status":"transportAccepted"}),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":125,"to":["b@example.org"],"recipientScope":"event","event":"delivery.dsn-perm-fail","status":"failed"}),
         ];
         let result = summarize_messages(&[], &events, &[], 130);
         assert_eq!(result[0]["status"], "partial");
@@ -361,7 +380,7 @@ mod tests {
     }
     #[test]
     fn same_second_recipient_order_and_expired_envelope_are_conservative() {
-        let row = |id, status, address| json!({"id":id,"queueId":"7","createdAt":100,"expiresAt":200,"to":[address],"recipientScope":"event","status":status});
+        let row = |id, status, address| json!({"id":id,"queueId":"7","createdAt":100,"expiresAt":200,"to":[address],"recipientScope":"event","event":match status {"transportAccepted"=>"delivery.delivered","deferred"=>"delivery.dsn-temp-fail",_=>"delivery.dsn-perm-fail"},"status":status});
         // Storage returns descending ids; chronological tie-breaking must reverse it.
         let events = vec![
             row("2", "transportAccepted", "a@example.org"),
@@ -381,5 +400,119 @@ mod tests {
             "failed"
         );
         assert!(summarize_messages(&[], &events, &[], 200).is_empty());
+    }
+
+    fn accepted_recipients(addresses: &[&str]) -> Value {
+        json!({"id":"1","queueId":"345986972956753922","createdAt":100,"expiresAt":200,
+            "event":"queue.authenticated-message-queued","status":"accepted","durability":"transactional",
+            "direction":"outbound","to":addresses})
+    }
+
+    fn recipient_event(id: &str, event: &str, status: &str, addresses: &[&str]) -> Value {
+        json!({"id":id,"queueId":"345986972956753922","createdAt":110,"expiresAt":200,
+            "event":event,"status":status,"recipientScope":"event","to":addresses})
+    }
+
+    #[test]
+    fn mixed_local_external_success_survives_same_second_queue_rescheduling() {
+        let addresses = ["admin@bricify.com", "external@example.org"];
+        let events = vec![
+            accepted_recipients(&addresses),
+            recipient_event(
+                "2",
+                "delivery.dsn-success",
+                "transportAccepted",
+                &addresses[..1],
+            ),
+            // Persisted old rows can carry deferred and a span/envelope recipient
+            // scope; ignore scheduling even in that strongest misleading case.
+            recipient_event("3", "queue.rescheduled", "deferred", &addresses),
+            recipient_event(
+                "4",
+                "delivery.delivered",
+                "transportAccepted",
+                &addresses[1..],
+            ),
+            recipient_event(
+                "5",
+                "delivery.dsn-success",
+                "transportAccepted",
+                &addresses[1..],
+            ),
+            recipient_event("6", "queue.rescheduled", "deferred", &addresses),
+        ];
+        let partial = summarize_messages(&[], &events[..3], &[], 120);
+        assert_eq!(partial[0]["status"], "partial");
+        assert_eq!(partial[0]["recipients"][0]["status"], "transportAccepted");
+        assert_eq!(partial[0]["recipients"][1]["status"], "accepted");
+
+        let descending = events.into_iter().rev().collect::<Vec<_>>();
+        let result = summarize_messages(&[], &descending, &[], 120);
+        assert_eq!(result[0]["status"], "transportAccepted");
+        assert_eq!(result[0]["recipients"][0]["status"], "transportAccepted");
+        assert_eq!(result[0]["recipients"][1]["status"], "transportAccepted");
+        assert_eq!(result[0]["eventCount"], 6);
+    }
+
+    #[test]
+    fn recipient_retry_success_is_not_overwritten_by_later_schedule() {
+        let to = ["external@example.org"];
+        let mut events = vec![
+            accepted_recipients(&to),
+            recipient_event("2", "delivery.rcpt-to-failed", "failed", &to),
+        ];
+        assert_eq!(
+            summarize_messages(&[], &events, &[], 120)[0]["status"],
+            "failed"
+        );
+        events.extend([
+            recipient_event("3", "delivery.dsn-temp-fail", "deferred", &to),
+            recipient_event("4", "queue.rescheduled", "deferred", &to),
+        ]);
+        assert_eq!(
+            summarize_messages(&[], &events, &[], 120)[0]["status"],
+            "deferred"
+        );
+        events.extend([
+            recipient_event("5", "delivery.delivered", "transportAccepted", &to),
+            recipient_event("6", "delivery.dsn-success", "transportAccepted", &to),
+            recipient_event("7", "queue.rescheduled", "deferred", &to),
+        ]);
+        events.last_mut().unwrap()["createdAt"] = json!(115);
+        assert_eq!(
+            summarize_messages(&[], &events, &[], 120)[0]["status"],
+            "transportAccepted"
+        );
+        assert_eq!(
+            summarize_messages(&[], &events, &[], 120)[0]["recipients"][0]["lastEventAt"],
+            110
+        );
+    }
+
+    #[test]
+    fn scheduling_or_unscoped_legacy_success_never_fabricates_recipient_success() {
+        let to = ["admin@bricify.com", "external@example.org"];
+        let schedule = recipient_event("3", "queue.rescheduled", "deferred", &to);
+        let events = vec![accepted_recipients(&to), schedule.clone()];
+        assert_eq!(
+            summarize_messages(&[], &events, &[], 120)[0]["status"],
+            "accepted"
+        );
+        assert_eq!(
+            summarize_messages(&[], &[schedule], &[], 120)[0]["status"],
+            "unknown"
+        );
+        let mut unscoped = recipient_event("2", "delivery.dsn-success", "transportAccepted", &to);
+        unscoped.as_object_mut().unwrap().remove("recipientScope");
+        let legacy = vec![accepted_recipients(&to), unscoped];
+        let result = summarize_messages(&[], &legacy, &[], 120);
+        assert_eq!(result[0]["status"], "accepted");
+        assert!(
+            result[0]["recipients"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| r["status"] == "accepted")
+        );
     }
 }

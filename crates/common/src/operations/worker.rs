@@ -502,7 +502,6 @@ fn event_status(name: &str) -> &'static str {
     {
         "failed"
     } else if name.contains("temp-fail")
-        || name.contains("rescheduled")
         || name.contains("rate-limit")
         || name.contains("concurrency-limit")
     {
@@ -595,7 +594,10 @@ mod tests {
         assert_eq!(event_status("delivery.completed"), "info");
         assert_eq!(event_status("smtp.mailbox-does-not-exist"), "failed");
         assert_eq!(event_status("delivery.rcpt-to-rejected"), "rejected");
-        assert_eq!(event_status("queue.rescheduled"), "deferred");
+        // Rescheduling is internal bookkeeping and can occur after successful
+        // recipient delivery; it is not evidence of a deferred recipient.
+        assert_eq!(event_status("queue.rescheduled"), "info");
+        assert_eq!(event_status("delivery.dsn-success"), "transportAccepted");
         assert_eq!(event_status("smtp.relay-not-allowed"), "rejected");
         assert_eq!(event_status("delivery.dsn-perm-fail"), "failed");
         assert_eq!(event_status("delivery.dsn-temp-fail"), "deferred");

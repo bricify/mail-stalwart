@@ -668,10 +668,15 @@ impl Server {
                         byte_limit = true;
                         return Ok(false);
                     }
-                    rows.push(
-                        serde_json::from_slice::<Value>(value)
-                            .map_err(|_| invalid("Invalid operations store data"))?,
-                    );
+                    let mut row = serde_json::from_slice::<Value>(value)
+                        .map_err(|_| invalid("Invalid operations store data"))?;
+                    // Read projection only: old collectors labeled queue bookkeeping
+                    // as deferred. Keep persisted evidence unchanged while displaying
+                    // its correct scheduling semantics in lists and message traces.
+                    if row["event"] == "queue.rescheduled" {
+                        row["status"] = json!("info");
+                    }
+                    rows.push(row);
                     Ok(rows.len() <= limit)
                 },
             )

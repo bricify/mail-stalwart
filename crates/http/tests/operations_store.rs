@@ -56,6 +56,35 @@ fn operations_source_cache_never_extends_expired_message_visibility() {
 }
 
 #[test]
+fn operations_old_rescheduling_is_projected_as_info_without_rewriting_evidence() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();let server=test_server(store.clone()).await;let time=now();
+        for (id,event,status,scope,durability) in [
+            ("01","queue.authenticated-message-queued","accepted","envelope","transactional"),
+            ("02","delivery.delivered","transportAccepted","event","telemetry"),
+            ("03","queue.rescheduled","deferred","event","telemetry"),
+        ] {
+            put_operations_row(&store,"outbound",id,serde_json::json!({"id":id,"queueId":"101","createdAt":time,"expiresAt":time+3600,"event":event,"status":status,"recipientScope":scope,"durability":durability,"direction":"outbound","to":["one@example.org"]})).await;
+        }
+        let query=OperationsQuery{queue_id:Some("101".into()),..Default::default()};
+        for collection in ["outbound","events"] {
+            let list=server.operations_query(collection,query.clone()).await.unwrap();
+            let schedule=list["items"].as_array().unwrap().iter().find(|row|row["event"]=="queue.rescheduled").unwrap();
+            assert_eq!(schedule["status"],"info");
+        }
+        let trace=server.operations_message("101").await.unwrap().unwrap();
+        assert_eq!(trace["message"]["status"],"transportAccepted");
+        assert_eq!(trace["events"][2]["event"],"queue.rescheduled");
+        assert_eq!(trace["events"][2]["status"],"info");
+        assert_eq!(server.operations_query("events",OperationsQuery{status:Some("deferred".into()),..query}).await.unwrap()["total"],0);
+        let mut key=b"\xffbricify.operations.v1/".to_vec();
+        key.extend_from_slice(format!("outbound/{time:020}-03").as_bytes());
+        let retained=store.get_value::<RawValue>(AnyKey{subspace:Subspace::System,key}).await.unwrap().unwrap();
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&retained.0).unwrap()["status"],"deferred");
+    });
+}
+
+#[test]
 fn operations_message_trace_is_exact_and_expiry_and_snapshot_generation_are_respected() {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
         let store=EphemeralStore::open();let server=test_server(store.clone()).await;
