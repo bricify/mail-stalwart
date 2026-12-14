@@ -697,7 +697,7 @@ impl MessageWrapper {
             _ => "system",
         };
         if let Err(err) = server
-            .operations_archive_queue(
+            .operations_archive_queue_with_metadata(
                 &mut batch,
                 self.queue_id,
                 session_id,
@@ -713,6 +713,10 @@ impl MessageWrapper {
                 search_text,
                 &self.message.blob_hash,
                 blob_size as u64,
+                parsed
+                    .as_ref()
+                    .map(common::operations::OperationsMessageMetadata::from_message)
+                    .unwrap_or_default(),
             )
             .await
         {

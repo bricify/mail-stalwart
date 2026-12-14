@@ -3,6 +3,7 @@
 //! This namespace is deliberately separate from registry schema objects.
 
 mod analytics;
+mod correlation;
 mod health;
 mod worker;
 
@@ -18,6 +19,7 @@ use store::{
 };
 use types::blob_hash::BlobHash;
 
+pub use correlation::OperationsMessageMetadata;
 pub use worker::{OPERATIONS_SUBSCRIBER, operations_interests, start_operations_worker};
 const PREFIX: &[u8] = b"\xffbricify.operations.v1/";
 const MAX_SCAN: usize = 100_000;
@@ -152,6 +154,8 @@ pub struct OperationsQuery {
     pub status: Option<String>,
     pub direction: Option<String>,
     pub queue_id: Option<String>,
+    pub span_id: Option<String>,
+    pub message_id: Option<String>,
     pub category: Option<String>,
     /// Minutes east of UTC. Explicit fixed offsets avoid server-local timezone drift.
     pub timezone_offset: i32,
@@ -170,6 +174,8 @@ impl Default for OperationsQuery {
             status: None,
             direction: None,
             queue_id: None,
+            span_id: None,
+            message_id: None,
             category: None,
             timezone_offset: 0,
             bucket: None,
@@ -286,6 +292,12 @@ impl OperationsApi for Server {
                         row["status"] = json!("resolved");
                         row["resolvedAt"] = json!(now());
                         row["resolution"] = json!("Rule disabled or removed");
+                        row["resolutionReason"] =
+                            json!(if config.alert_rules.iter().any(|new| new.id == rule.id) {
+                                "ruleDisabled"
+                            } else {
+                                "ruleRemoved"
+                            });
                         batch.set(class(&format!("alerts/{id}")), encode(&row)?);
                     }
                 }
@@ -320,11 +332,17 @@ impl OperationsApi for Server {
             return self.operations_messages(query).await;
         }
         let bounds = query.bounds()?;
-        if query
-            .category
-            .as_deref()
-            .is_some_and(|c| !matches!(c, "deliveryFailure" | "nonDeliveryFailure"))
-        {
+        if query.category.as_deref().is_some_and(|c| {
+            !matches!(
+                c,
+                "deliveryFailure"
+                    | "nonDeliveryFailure"
+                    | "inboundRejection"
+                    | "securityFailure"
+                    | "storageFailure"
+                    | "otherFailure"
+            )
+        }) {
             return Err(invalid("Unknown event category"));
         }
         let (mut rows, mut truncated) = self.operations_rows_range(kind, MAX_SCAN, bounds).await?;
@@ -480,6 +498,38 @@ impl Server {
         hash: &BlobHash,
         size: u64,
     ) -> trc::Result<()> {
+        self.operations_archive_queue_with_metadata(
+            batch,
+            queue_id,
+            span_id,
+            direction,
+            remote_ip,
+            from,
+            to,
+            subject,
+            search_text,
+            hash,
+            size,
+            OperationsMessageMetadata::default(),
+        )
+        .await
+    }
+
+    pub async fn operations_archive_queue_with_metadata(
+        &self,
+        batch: &mut BatchBuilder,
+        queue_id: u64,
+        span_id: u64,
+        direction: &str,
+        remote_ip: &str,
+        from: &str,
+        to: Vec<String>,
+        subject: String,
+        search_text: String,
+        hash: &BlobHash,
+        size: u64,
+        metadata: OperationsMessageMetadata,
+    ) -> trc::Result<()> {
         let config = self.operations_config().await?;
         let time = now();
         let event = match direction {
@@ -492,7 +542,8 @@ impl Server {
         } else {
             "inbound"
         };
-        let accepted = json!({"id":format!("{time:020}-{queue_id:020}"),"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue_id.to_string(),"spanId":span_id.to_string(),"direction":direction,"from":clipped(from,512),"to":to,"subject":clipped(&subject,1024),"status":"accepted","event":event,"details":"Message committed to mail queue","remoteIp":remote_ip,"durability":"transactional"});
+        let mut accepted = json!({"id":format!("{time:020}-{queue_id:020}"),"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue_id.to_string(),"spanId":span_id.to_string(),"direction":direction,"from":clipped(from,512),"to":to,"subject":clipped(&subject,1024),"status":"accepted","event":event,"details":"Message committed to mail queue","remoteIp":remote_ip,"durability":"transactional"});
+        metadata.enrich(&mut accepted);
         // The generation changes in the SAME transaction as acceptance. A request
         // between archive_queue() and queue commit cannot cache the old ledger forever.
         batch.set(class("snapshot-generation"), encode(&self.operations_id())?);
@@ -544,7 +595,10 @@ impl Server {
             }),
             BlobLinkValue::new(size),
         );
-        batch.set(class(&format!("archive/{id}")), encode(&record)?);
+        let mut record_value =
+            serde_json::to_value(&record).map_err(|_| invalid("Cannot encode archive metadata"))?;
+        metadata.enrich(&mut record_value);
+        batch.set(class(&format!("archive/{id}")), encode(&record_value)?);
         batch.set(
             class(&format!("archive-text/{id}")),
             encode(&json!({"expiresAt":record.expires_at,"text":search_text}))?,
@@ -785,12 +839,27 @@ fn matches_query(row: &Value, query: &OperationsQuery, bounds: (Option<u64>, Opt
     {
         return false;
     }
+    if query.span_id.as_ref().is_some_and(|id| {
+        row["spanId"].as_str() != Some(id) && row["submissionSpanId"].as_str() != Some(id)
+    }) {
+        return false;
+    }
+    if let Some(id) = query.message_id.as_deref() {
+        let expected = correlation::normalized_message_id(id);
+        let actual = row["messageId"]
+            .as_str()
+            .and_then(correlation::normalized_message_id);
+        if expected.is_none() || expected != actual {
+            return false;
+        }
+    }
     if let Some(category) = query.category.as_deref() {
-        let business = analytics::business_failure(row);
-        if (category == "deliveryFailure" && !business)
-            || (category == "nonDeliveryFailure"
-                && (business || !matches!(row["status"].as_str(), Some("failed" | "rejected"))))
-        {
+        let actual = analytics::failure_category(row);
+        if if category == "nonDeliveryFailure" {
+            actual.is_none() || actual == Some("deliveryFailure")
+        } else {
+            actual != Some(category)
+        } {
             return false;
         }
     }
@@ -825,6 +894,7 @@ fn matches_query(row: &Value, query: &OperationsQuery, bounds: (Option<u64>, Opt
             "event",
             "queueId",
             "spanId",
+            "messageId",
             "action",
             "actor",
             "target",

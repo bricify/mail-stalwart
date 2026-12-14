@@ -25,6 +25,32 @@ use types::{blob::BlobClass, blob_hash::BlobHash};
 
 struct TempConfig(PathBuf);
 
+#[test]
+fn operations_exact_message_and_attempt_span_keep_full_recipient_context() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();let server=test_server(store.clone()).await;let time=now();
+        let raw=b"To: admin@bricify.com\r\nCc: external@example.org\r\nMessage-ID: <ExactCase@example.org>\r\n\r\nsynthetic";
+        let parsed=mail_parser::MessageParser::default().parse(raw).unwrap();
+        let metadata=common::operations::OperationsMessageMetadata::from_message(&parsed);
+        let mut batch=BatchBuilder::new();
+        server.operations_archive_queue_with_metadata(&mut batch,4242,7,"outbound","127.0.0.1","sender@example.org",vec!["admin@bricify.com".into(),"external@example.org".into()],"test".into(),"synthetic".into(),&BlobHash::generate(raw),raw.len() as u64,metadata).await.unwrap();
+        store.write_batch(&mut batch).await.unwrap();
+        for (id,span,address,host) in [("02","98","admin@bricify.com","localhost"),("03","99","external@example.org","mail.smtp2go.com")] {
+            put_operations_row(&store,"outbound",id,serde_json::json!({"id":id,"queueId":"4242","spanId":span,"createdAt":time,"expiresAt":time+3600,"event":"delivery.dsn-success","status":"transportAccepted","recipientScope":"event","transportHost":host,"to":[address]})).await;
+        }
+        for query in [OperationsQuery{message_id:Some("<ExactCase@example.org>".into()),..Default::default()},OperationsQuery{span_id:Some("99".into()),..Default::default()}] {
+            let result=server.operations_query("messages",query).await.unwrap();
+            assert_eq!(result["total"],1);assert_eq!(result["items"][0]["queueId"],"4242");
+            assert_eq!(result["items"][0]["recipients"].as_array().unwrap().len(),2);
+            assert_eq!(result["items"][0]["status"],"transportAccepted");
+            assert_eq!(result["items"][0]["recipients"][1]["role"],"cc");
+        }
+        assert_eq!(server.operations_query("messages",OperationsQuery{span_id:Some("9".into()),..Default::default()}).await.unwrap()["total"],0);
+        assert_eq!(server.operations_query("messages",OperationsQuery{message_id:Some("ExactCase".into()),..Default::default()}).await.unwrap()["total"],0);
+        assert_eq!(server.operations_query("archive",OperationsQuery{message_id:Some("ExactCase@example.org".into()),..Default::default()}).await.unwrap()["total"],1);
+    });
+}
+
 async fn put_operations_row(store: &Store, kind: &str, key_id: &str, row: serde_json::Value) {
     let time = row["createdAt"].as_u64().unwrap();
     // The namespace begins with the raw 0xff byte, not UTF-8 U+00ff.
@@ -421,6 +447,15 @@ fn operations_alerts_trigger_ack_recover_and_resolve_disabled_rules() {
                 .unwrap();
             assert_eq!(first["total"], 1);
             assert_eq!(first["items"][0]["status"], "active");
+            let evidence = first["items"][0]["trigger"].clone();
+            assert_eq!(evidence["value"], 1);
+            assert_eq!(evidence["threshold"], 1);
+            assert_eq!(evidence["rule"]["id"], "queue-test");
+            assert_eq!(evidence["measurement"], "live");
+            assert_eq!(
+                evidence["before"].as_u64().unwrap(),
+                evidence["after"].as_u64().unwrap() + 1
+            );
             let id = first["items"][0]["id"].as_str().unwrap();
             server.operations_maintenance().await.unwrap();
             assert_eq!(
@@ -450,6 +485,19 @@ fn operations_alerts_trigger_ack_recover_and_resolve_disabled_rules() {
             cleanup.clear(queue.clone());
             store.write_batch(&mut cleanup).await.unwrap();
             server.operations_maintenance().await.unwrap();
+            let resolved_evidence = server
+                .operations_query("alerts", OperationsQuery::default())
+                .await
+                .unwrap();
+            assert_eq!(resolved_evidence["items"][0]["trigger"], evidence);
+            assert_eq!(
+                resolved_evidence["items"][0]["latestEvaluation"]["value"],
+                0
+            );
+            assert_eq!(
+                resolved_evidence["items"][0]["resolutionReason"],
+                "conditionCleared"
+            );
             assert_eq!(
                 server
                     .operations_query("alerts", OperationsQuery::default())
@@ -563,4 +611,46 @@ fn operations_retention_cleans_expired_metadata_and_search_body_keeps_live_recor
             server.operations_maintenance().await.unwrap();
             assert_eq!(server.operations_query("audit", OperationsQuery::default()).await.unwrap()["total"], 1);
         });
+}
+
+#[test]
+fn operations_alert_trigger_window_survives_event_expiry_and_recovery() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();
+        let server=test_server(store.clone()).await;
+        let mut config=OperationsConfig::default();
+        config.alert_rules=vec![AlertRule{id:"storage-evidence".into(),name:"Storage evidence".into(),kind:"storageErrors".into(),threshold:1,window_minutes:15,cooldown_minutes:1,enabled:true}];
+        server.operations_save_config(config.clone()).await.unwrap();
+        let time=now();
+        let mut failure=serde_json::json!({"id":"basis","createdAt":time-10,"expiresAt":time+3600,"status":"failed","event":"store.unexpected-error","direction":"system"});
+        put_operations_row(&store,"events","basis",failure.clone()).await;
+        server.operations_maintenance().await.unwrap();
+        let active=server.operations_query("alerts",OperationsQuery::default()).await.unwrap();
+        assert_eq!(active["total"],1);
+        let trigger=active["items"][0]["trigger"].clone();
+        assert_eq!(trigger["value"],1);
+        assert_eq!(trigger["threshold"],1);
+        assert_eq!(trigger["rule"]["kind"],"storageErrors");
+        assert_eq!(trigger["measurement"],"events");
+        assert_eq!(trigger["windowMinutes"],15);
+        assert_eq!(trigger["before"].as_u64().unwrap()-trigger["after"].as_u64().unwrap(),901);
+        // A historical rename that did not clear the condition must not later
+        // be mistaken for the cause of a genuine condition recovery.
+        config.alert_rules[0].name="Renamed storage evidence".into();
+        server.operations_save_config(config).await.unwrap();
+        server.operations_maintenance().await.unwrap();
+        let renamed=server.operations_query("alerts",OperationsQuery::default()).await.unwrap();
+        assert_eq!(renamed["items"][0]["trigger"],trigger);
+        assert_eq!(renamed["items"][0]["status"],"active");
+        // Cached/retained source evidence cannot count after its retention expiry.
+        failure["expiresAt"]=serde_json::json!(time-1);
+        put_operations_row(&store,"events","basis",failure).await;
+        server.operations_maintenance().await.unwrap();
+        let recovered=server.operations_query("alerts",OperationsQuery::default()).await.unwrap();
+        assert_eq!(recovered["items"][0]["status"],"resolved");
+        assert_eq!(recovered["items"][0]["resolutionReason"],"conditionCleared");
+        assert_eq!(recovered["items"][0]["trigger"],trigger);
+        assert_eq!(recovered["items"][0]["latestEvaluation"]["value"],0);
+        assert_eq!(recovered["items"][0]["latestEvaluation"]["triggered"],false);
+    });
 }

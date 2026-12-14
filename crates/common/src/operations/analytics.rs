@@ -11,6 +11,32 @@ pub(super) fn business_failure(row: &Value) -> bool {
         && matches!(row["status"].as_str(), Some("failed" | "rejected"))
 }
 
+pub(super) fn failure_category(row: &Value) -> Option<&'static str> {
+    if !matches!(row["status"].as_str(), Some("failed" | "rejected")) {
+        return None;
+    }
+    if business_failure(row) {
+        return Some("deliveryFailure");
+    }
+    let event = row["event"].as_str().unwrap_or_default();
+    if event.starts_with("store.") {
+        Some("storageFailure")
+    } else if event.starts_with("security.")
+        || event.starts_with("auth.")
+        || event.starts_with("smtp.auth-")
+        || matches!(
+            event,
+            "smtp.relay-not-allowed" | "smtp.missing-auth-directory" | "smtp.auth-not-allowed"
+        )
+    {
+        Some("securityFailure")
+    } else if row["direction"] == "inbound" && event.starts_with("smtp.") {
+        Some("inboundRejection")
+    } else {
+        Some("otherFailure")
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Window {
     after: u64,
@@ -76,6 +102,10 @@ fn aggregate_dashboard(
     let mut failures = HashSet::new();
     let mut failure_events = 0u64;
     let mut other_failures = 0u64;
+    let mut inbound_rejections = 0u64;
+    let mut security_failures = 0u64;
+    let mut storage_failures = 0u64;
+    let mut uncategorized_failures = 0u64;
     let mut legacy_failed = 0u64;
     let mut recent = Vec::new();
     let mut buckets = BTreeMap::<i64, [u64; 3]>::new();
@@ -109,13 +139,19 @@ fn aggregate_dashboard(
                     recent.push(row.clone());
                 } else {
                     other_failures += 1;
+                    match failure_category(row) {
+                        Some("inboundRejection") => inbound_rejections += 1,
+                        Some("securityFailure") => security_failures += 1,
+                        Some("storageFailure") => storage_failures += 1,
+                        _ => uncategorized_failures += 1,
+                    }
                 }
             }
         }
     }
     recent.sort_by_key(|r| std::cmp::Reverse(r["createdAt"].as_u64().unwrap_or_default()));
     recent.truncate(10);
-    json!({"received":received,"sent":sent,"failed":legacy_failed,"failedMessages":failures.len(),"failureEvents":failure_events,"securityRejectedEvents":other_failures,"series":buckets.into_iter().map(|(timestamp,c)|json!({"date":window.label(timestamp),"timestamp":timestamp,"received":c[0],"sent":c[1],"failed":c[2]})).collect::<Vec<_>>(),"recentFailures":recent,"window":{"after":window.after,"before":window.before,"timezoneOffset":query.timezone_offset,"bucket":query.bucket.as_deref().unwrap_or("day")},"snapshotAt":time,"failedUnit":"events","failedMessagesUnit":"messages with observed delivery failures, including subsequently successful retries","sentUnit":"authenticated submissions"})
+    json!({"received":received,"sent":sent,"failed":legacy_failed,"failedMessages":failures.len(),"failureEvents":failure_events,"securityRejectedEvents":other_failures,"inboundRejectedEvents":inbound_rejections,"securityFailureEvents":security_failures,"storageFailureEvents":storage_failures,"otherRejectedEvents":uncategorized_failures,"series":buckets.into_iter().map(|(timestamp,c)|json!({"date":window.label(timestamp),"timestamp":timestamp,"received":c[0],"sent":c[1],"failed":c[2]})).collect::<Vec<_>>(),"recentFailures":recent,"window":{"after":window.after,"before":window.before,"timezoneOffset":query.timezone_offset,"bucket":query.bucket.as_deref().unwrap_or("day")},"snapshotAt":time,"failedUnit":"events","failedMessagesUnit":"messages with observed delivery failures, including subsequently successful retries","sentUnit":"authenticated submissions"})
 }
 
 impl Server {
@@ -181,7 +217,29 @@ impl Server {
         let (archives, at) = self.operations_snapshot("archive").await?;
         let mut summaries = summarize_messages(&incoming, &outgoing, &archives, now());
         let bounds = query.bounds()?;
-        summaries.retain(|row| matches_query(row, &query, bounds));
+        // A delivery attempt can have another span than the original submission.
+        // Resolve exact spans to queue ids before filtering summaries; never drop
+        // the other events needed to reconstruct each recipient's result.
+        let span_queues = query.span_id.as_deref().map(|span| {
+            incoming
+                .iter()
+                .chain(outgoing.iter())
+                .filter(|row| {
+                    live(row, now())
+                        && (row["spanId"].as_str() == Some(span)
+                            || row["submissionSpanId"].as_str() == Some(span))
+                })
+                .filter_map(|row| row["queueId"].as_str())
+                .collect::<HashSet<_>>()
+        });
+        let mut summary_query = query.clone();
+        summary_query.span_id = None;
+        summaries.retain(|row| {
+            matches_query(row, &summary_query, bounds)
+                && span_queues
+                    .as_ref()
+                    .is_none_or(|ids| row["queueId"].as_str().is_some_and(|id| ids.contains(id)))
+        });
         summaries
             .sort_by_key(|row| std::cmp::Reverse(row["createdAt"].as_u64().unwrap_or_default()));
         let total = summaries.len();
@@ -280,15 +338,17 @@ fn summarize_messages(
             groups.entry(id.into()).or_default().push(row);
         }
     }
-    let archive_ids = archives
+    let archive_rows = archives
         .iter()
         .filter(|row| live(row, time))
-        .filter_map(|row| Some((row["queueId"].as_str()?, row["id"].as_str()?)))
+        .filter_map(|row| Some((row["queueId"].as_str()?, row)))
         .collect::<BTreeMap<_, _>>();
     groups.into_iter().map(|(queue_id,mut events)| {
         events.sort_by_key(|row|event_order(row));
         let accepted = events.iter().find(|r|r["durability"]=="transactional").copied();
         let source = accepted.unwrap_or(events[0]);
+        let archive = archive_rows.get(queue_id.as_str()).copied();
+        let metadata_source=if source["metadataCaptured"]==true {source} else {archive.filter(|row|row["metadataCaptured"]==true).unwrap_or(source)};
         let mut addresses = source["to"].as_array().cloned().unwrap_or_default();
         if accepted.is_none() {
             for event in &events {
@@ -304,17 +364,123 @@ fn summarize_messages(
                 r["to"].as_array().is_some_and(|to|to.iter().any(|v|v.as_str()==Some(address)))
                     .then(|| recipient_outcome(r).map(|status| (*r,status))).flatten()
             });
-            json!({"address":address,"status":latest.map(|(_,status)|status).unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"}),"lastEventAt":latest.map(|(r,_)|r["createdAt"].clone()).unwrap_or_else(||source["createdAt"].clone())})
+            let header_has=|key:&str|metadata_source[key].as_array().is_some_and(|values|values.iter().any(|value|value.as_str().is_some_and(|v|v.eq_ignore_ascii_case(address))));
+            let role=if metadata_source["metadataCaptured"]!=true {"unknown"} else if header_has("headerTo") {"to"} else if header_has("headerCc") {"cc"} else {"envelope"};
+            let route_host=events.iter().rev().filter(|r|r["recipientScope"]=="event" && r["event"].as_str().is_some_and(|name|name.starts_with("delivery."))
+                && r["to"].as_array().is_some_and(|values|values.iter().any(|v|v.as_str()==Some(address))))
+                .find_map(|r|r["transportHost"].as_str().filter(|host|!host.is_empty() && host.len()<=253 && !host.chars().any(char::is_control)));
+            let route=match route_host {Some("localhost")=>"local",Some(_)=>"remote",None=>"unknown"};
+            json!({"address":address,"role":role,"route":route,"routeHost":route_host,"routeSource":"retained explicit transport hostname; not evaluated from current routing policy","status":latest.map(|(_,status)|status).unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"}),"lastEventAt":latest.map(|(r,_)|r["createdAt"].clone()).unwrap_or_else(||source["createdAt"].clone())})
         }).collect::<Vec<_>>();
         let statuses = recipients.iter().filter_map(|r|r["status"].as_str()).collect::<HashSet<_>>();
         let status = if statuses.len()>1 {"partial"} else {statuses.into_iter().next().unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"})};
-        json!({"id":queue_id,"queueId":queue_id,"createdAt":source["createdAt"],"lastEventAt":events.last().unwrap()["createdAt"],"from":source["from"],"to":addresses,"subject":source["subject"],"direction":source["direction"],"status":status,"recipients":recipients,"eventCount":events.len(),"archiveId":archive_ids.get(queue_id.as_str())})
+        json!({"id":queue_id,"queueId":queue_id,"spanId":source["spanId"],"messageId":metadata_source["messageId"],"metadataCaptured":metadata_source["metadataCaptured"]==true,"createdAt":source["createdAt"],"lastEventAt":events.last().unwrap()["createdAt"],"from":source["from"],"to":addresses,"subject":source["subject"],"direction":source["direction"],"status":status,"recipients":recipients,"eventCount":events.len(),"archiveId":archive.and_then(|row|row["id"].as_str())})
     }).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failure_taxonomy_keeps_protocol_security_storage_and_delivery_separate() {
+        let row = |event: &str, direction: &str, queue: Value| json!({"status":"failed","event":event,"direction":direction,"queueId":queue});
+        for (event, direction, queue, expected) in [
+            (
+                "delivery.failed",
+                "outbound",
+                json!("42"),
+                "deliveryFailure",
+            ),
+            (
+                "smtp.mailbox-does-not-exist",
+                "inbound",
+                Value::Null,
+                "inboundRejection",
+            ),
+            (
+                "smtp.auth-failed",
+                "inbound",
+                Value::Null,
+                "securityFailure",
+            ),
+            ("auth.failed", "system", Value::Null, "securityFailure"),
+            (
+                "security.ip-blocked",
+                "inbound",
+                Value::Null,
+                "securityFailure",
+            ),
+            (
+                "store.data-corruption",
+                "system",
+                Value::Null,
+                "storageFailure",
+            ),
+            ("server.other-error", "system", Value::Null, "otherFailure"),
+        ] {
+            let item = row(event, direction, queue);
+            assert_eq!(failure_category(&item), Some(expected));
+            assert!(matches_query(
+                &item,
+                &OperationsQuery {
+                    category: Some(expected.into()),
+                    ..Default::default()
+                },
+                (None, None)
+            ));
+        }
+        let mut success = row("delivery.delivered", "outbound", json!("42"));
+        success["status"] = json!("transportAccepted");
+        assert!(failure_category(&success).is_none());
+    }
+
+    #[test]
+    fn recipient_roles_and_transport_hosts_use_retained_evidence_only() {
+        let to = [
+            "admin@bricify.com",
+            "external@example.org",
+            "envelope@example.org",
+        ];
+        let mut accepted = accepted_recipients(&to);
+        accepted["metadataCaptured"] = json!(true);
+        accepted["headerTo"] = json!([to[0]]);
+        accepted["headerCc"] = json!([to[1]]);
+        accepted["messageId"] = json!("CaseSensitive@example.org");
+        accepted["spanId"] = json!("77");
+        let mut local = recipient_event("2", "delivery.dsn-success", "transportAccepted", &to[..1]);
+        local["transportHost"] = json!("localhost");
+        let mut remote = recipient_event("3", "delivery.delivered", "transportAccepted", &to[1..2]);
+        remote["transportHost"] = json!("mail.smtp2go.com");
+        let result = summarize_messages(&[], &[accepted, local, remote], &[], 120);
+        let message = &result[0];
+        assert_eq!(message["recipients"][0]["role"], "to");
+        assert_eq!(message["recipients"][0]["route"], "local");
+        assert_eq!(message["recipients"][1]["role"], "cc");
+        assert_eq!(message["recipients"][1]["route"], "remote");
+        assert_eq!(message["recipients"][2]["role"], "envelope");
+        assert_eq!(message["recipients"][2]["route"], "unknown");
+        assert_eq!(message["recipients"][2]["status"], "accepted");
+        for (query, expected) in [
+            ("<CaseSensitive@example.org>", true),
+            ("casesensitive@example.org", false),
+            ("CaseSensitive", false),
+        ] {
+            assert_eq!(
+                matches_query(
+                    message,
+                    &OperationsQuery {
+                        message_id: Some(query.into()),
+                        ..Default::default()
+                    },
+                    (None, None)
+                ),
+                expected
+            );
+        }
+        let legacy = summarize_messages(&[], &[accepted_recipients(&to)], &[], 120);
+        assert_eq!(legacy[0]["recipients"][0]["role"], "unknown");
+        assert_eq!(legacy[0]["recipients"][0]["route"], "unknown");
+    }
     #[test]
     fn local_midnight_buckets_and_zero_intervals() {
         let query = OperationsQuery {

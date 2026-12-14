@@ -8,6 +8,7 @@ use registry::schema::{
 use std::time::{Duration, Instant};
 use store::registry::RegistryQuery;
 use types::id::Id;
+mod runtime;
 
 fn tag<'a>(record: &'a str, key: &str) -> Option<&'a str> {
     record.split(';').find_map(|part| {
@@ -244,7 +245,7 @@ impl Server {
                 break;
             }
         }
-        let result = json!({"checkedAt":time,"domains":domains,"truncated":truncated,"scope":"Registered domains; bounded DNS observation, not a delivered-message authentication verdict. TXT responses are concatenated by the resolver; duplicate-record validation is not provided.","relayQuota":{"status":"notConnected","details":"No relay API credentials are configured. Local submission counts do not represent provider quota usage."},"deliveryReceipts":{"status":"notConnected","details":"Transport acceptance is recorded; external final-delivery callbacks are not configured."}});
+        let result = json!({"checkedAt":time,"domains":domains,"truncated":truncated,"scope":"Registered domains; bounded DNS observation, not a delivered-message authentication verdict. TXT responses are concatenated by the resolver; duplicate-record validation is not provided.","tls":self.operations_runtime_tls_health(time),"routing":self.operations_runtime_route_health(time),"relayQuota":{"status":"notConnected","details":"No relay API credentials are configured. Local submission counts do not represent provider quota usage."},"deliveryReceipts":{"status":"notConnected","details":"Transport acceptance is recorded; external final-delivery callbacks are not configured."}});
         *self.inner.data.operations_domain_health_cache.lock() = Some((time, result.clone()));
         Ok(result)
     }

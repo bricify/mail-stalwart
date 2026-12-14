@@ -48,3 +48,56 @@ The collector retains a failed batch and retries on a separate timer while conti
 - Operations test selection: 21 common unit tests, 4 HTTP unit tests, 8 real-store tests passed, including the 100k benchmark, exact queue association, expiry while source rows remain cached, acknowledged-but-unresolved alerts, same-second partial/retry results, local midnight buckets, archive durability and SQLite reopen.
 - Community source audit and nine contamination-gate tests passed.
 - Native SQLite server build passed locally. Actual HTTP/browser and production acceptance are recorded by the integration owner after completion.
+
+## Exact identities and recipient evidence
+
+`messageId` and `spanId` are exact filters on history/messages/archive queries.
+Message-ID normalization removes surrounding angle brackets and whitespace but
+preserves identifier case; it is not a subject or substring search. An attempt
+span is first resolved to its queued message, then all retained events are used
+for recipient results. Submission `spanId` and indexed `messageId` are returned
+on summaries. Header IDs and To/Cc metadata are recorded in the same transaction
+as new queue acceptance, even when independent archiving is disabled. Legacy
+acceptances without these fields remain unindexed; missing roles or IDs are not
+reconstructed from current policy. Bcc is not collected into the operations
+ledger. A recipient absent from captured To/Cc is labelled envelope recipient,
+not inferred to be a blind recipient.
+
+Recipient `route`, `routeHost` and `role` use retained explicit-recipient events
+and captured headers. The built-in local transport records `localhost`; other
+recorded transport hosts are remote endpoints. A configured relay hostname is
+not a final inbox receipt. Legacy events without a structured transport hostname
+remain unknown rather than parsing arbitrary SMTP reply text as route evidence.
+
+Failure categories are `deliveryFailure`, `inboundRejection`, `securityFailure`,
+`storageFailure` and `otherFailure`. `nonDeliveryFailure` remains their
+non-delivery union for compatibility. Dashboard adds `inboundRejectedEvents`,
+`securityFailureEvents`, `storageFailureEvents` and `otherRejectedEvents`;
+`securityRejectedEvents` is the legacy non-delivery union, not the new narrow
+security count. Queue scheduling is informational, including read-only
+projection of old `queue.rescheduled` rows that were stored as deferred.
+
+## Runtime health and alert evidence
+
+Domain health also returns `tls` public leaf metadata from the certificates
+currently loaded by this Stalwart process, including SNI/default fallback,
+validity dates, fingerprint and configured hostname coverage. This is not a CA
+chain validation or public HTTPS handshake: Traefik may serve another public
+certificate. The optional external probe remains responsible for that check.
+`routing` describes the live compiled routing policy and public transport
+settings. Literal targets are checked against the live route map; dynamic
+targets are unknown and are never evaluated with invented recipients. No relay
+username, credential, private key or invalid-auth error payload is returned.
+
+New alerts retain an immutable `trigger` snapshot (time, observed value,
+threshold, rule, window and exact bounds), an independent `latestEvaluation`,
+and a resolution reason. Later evaluations, acknowledgement and recovery do not
+overwrite original trigger evidence. Legacy alerts without a snapshot explicitly
+say it was not retained. Event alert links reuse the same category predicate and
+original observation window as the trigger; current queue links are labelled as
+current state. Disabling or removing a rule resolves its alert without fabricating
+condition recovery.
+
+Independent archive part downloads and their bounded MIME/security contract are
+specified in `MAIL-ARCHIVE-ATTACHMENTS.md`. They use retained archive bytes and
+are independent of whether the original mailbox message still exists.

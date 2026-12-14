@@ -195,6 +195,7 @@ impl Server {
             };
             let recipient_scope = if to.is_empty() { "envelope" } else { "event" };
             let mut row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue,"spanId":span,"direction":if kind=="outbound"{"outbound"}else if kind=="inbound"{"inbound"}else{"system"},"from":text("from"),"to":to,"recipientScope":recipient_scope,"subject":"","status":status,"event":event_name,"details":clipped(&details,1024),"remoteIp":text("remoteIp"),"durability":"telemetry"});
+            row["transportHost"] = json!(clipped(&text("hostname"), 253));
             if let Some(context) = &context {
                 enrich_from_queue_context(&mut row, context);
             }
@@ -233,7 +234,7 @@ impl Server {
             .map(|raw| store::write::assert::AssertValue::Hash(xxhash_rust::xxh3::xxh3_64(&raw.0)))
             .unwrap_or(store::write::assert::AssertValue::None);
         let time = now();
-        let (pending, _) = self.operations_pending().await?;
+        let (pending, pending_truncated) = self.operations_pending().await?;
         let (inbound, it) = self.operations_rows("inbound", MAX_SCAN).await?;
         let (outbound, ot) = self.operations_rows("outbound", MAX_SCAN).await?;
         let (events, et) = self.operations_rows("events", MAX_SCAN).await?;
@@ -245,23 +246,31 @@ impl Server {
                     None => continue,
                 },
                 "queueBacklog" => pending,
-                "deliveryFailures" => outbound
+                "deliveryFailures" => inbound
                     .iter()
-                    .filter(|r| is_recent_failure(r, cutoff))
-                    .count() as u64,
-                "storageErrors" => events
-                    .iter()
+                    .chain(outbound.iter())
+                    .chain(events.iter())
                     .filter(|r| {
-                        r["event"]
-                            .as_str()
-                            .is_some_and(|event| event.starts_with("store."))
+                        live(r, time)
+                            && super::analytics::failure_category(r) == Some("deliveryFailure")
+                            && is_recent_failure(r, cutoff)
+                    })
+                    .count() as u64,
+                "storageErrors" => inbound
+                    .iter()
+                    .chain(outbound.iter())
+                    .chain(events.iter())
+                    .filter(|r| {
+                        live(r, time)
+                            && super::analytics::failure_category(r) == Some("storageFailure")
                             && is_recent_failure(r, cutoff)
                     })
                     .count() as u64,
                 "securityFailures" => inbound
                     .iter()
+                    .chain(outbound.iter())
                     .chain(events.iter())
-                    .filter(|r| is_security_failure(r, cutoff))
+                    .filter(|r| live(r, time) && is_security_failure(r, cutoff))
                     .count() as u64,
                 _ => continue,
             };
@@ -271,6 +280,14 @@ impl Server {
                 } else {
                     value >= rule.threshold
                 };
+            let evidence_truncated = match rule.kind.as_str() {
+                "queueBacklog" => pending_truncated,
+                "lowDiskSpace" => false,
+                "storageErrors" => et,
+                "securityFailures" => it || et,
+                _ => it || ot || et,
+            };
+            let evaluation = alert_evaluation(rule, value, time, triggered, evidence_truncated);
             let state_key = format!("alert-state/{}", rule.id);
             let old_state = self.operations_get::<Value>(&state_key).await?;
             let state_assert = match &old_state {
@@ -296,7 +313,10 @@ impl Server {
                             &encode(&row)?,
                         )),
                     );
+                    let rule_changed = row["latestEvaluation"]["rule"].is_object()
+                        && row["latestEvaluation"]["rule"] != evaluation["rule"];
                     row["value"] = json!(value);
+                    row["latestEvaluation"] = evaluation.clone();
                     if triggered {
                         row["expiresAt"] = json!(time + u64::from(config.history_days) * DAY);
                     }
@@ -304,6 +324,13 @@ impl Server {
                     if !triggered {
                         row["status"] = json!("resolved");
                         row["resolvedAt"] = json!(time);
+                        row["resolutionReason"] = json!(if !rule.enabled {
+                            "ruleDisabled"
+                        } else if rule_changed {
+                            "ruleChanged"
+                        } else {
+                            "conditionCleared"
+                        });
                         state["activeId"] = Value::Null;
                     }
                     batch.set(class(&format!("alerts/{id}")), encode(&row)?);
@@ -318,11 +345,39 @@ impl Server {
                     <= time
             {
                 let id = format!("{time:020}-{}", self.operations_id());
-                let row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"ruleId":rule.id,"name":rule.name,"kind":rule.kind,"value":value,"threshold":rule.threshold,"status":"active","details":format!("Threshold reached; evaluation window {} minutes",rule.window_minutes),"truncated":it||ot||et,"lastEvaluatedAt":time});
+                let row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"ruleId":rule.id,"name":rule.name,"kind":rule.kind,"value":value,"threshold":rule.threshold,"status":"active","trigger":evaluation,"latestEvaluation":evaluation,"details":if matches!(rule.kind.as_str(),"queueBacklog"|"lowDiskSpace") {"Live threshold reached".to_string()} else {format!("Threshold reached; evaluation window {} minutes",rule.window_minutes)},"truncated":evidence_truncated,"lastEvaluatedAt":time});
                 batch.set(class(&format!("alerts/{id}")), encode(&row)?);
                 state = json!({"activeId":id,"lastTriggeredAt":time});
             }
             batch.set(class(&state_key), encode(&state)?);
+            self.store().write_batch(&mut batch).await?;
+        }
+        // A removed rule cannot recover through evaluation; resolve its retained
+        // incident explicitly while preserving its original trigger evidence.
+        let (retained_alerts, _) = self.operations_rows("alerts", MAX_SCAN).await?;
+        for mut row in retained_alerts.into_iter().filter(|row| {
+            live(row, time)
+                && matches!(row["status"].as_str(), Some("active" | "acknowledged"))
+                && !config
+                    .alert_rules
+                    .iter()
+                    .any(|rule| row["ruleId"] == rule.id)
+        }) {
+            let Some(id) = row["id"].as_str().map(str::to_string) else {
+                continue;
+            };
+            let old = encode(&row)?;
+            row["status"] = json!("resolved");
+            row["resolvedAt"] = json!(time);
+            row["resolutionReason"] = json!("ruleRemoved");
+            row["lastEvaluatedAt"] = json!(time);
+            let mut batch = BatchBuilder::new();
+            batch.assert_value(class("config"), config_assert);
+            batch.assert_value(
+                class(&format!("alerts/{id}")),
+                store::write::assert::AssertValue::Hash(xxhash_rust::xxh3::xxh3_64(&old)),
+            );
+            batch.set(class(&format!("alerts/{id}")), encode(&row)?);
             self.store().write_batch(&mut batch).await?;
         }
         // Bound each maintenance transaction, resume next minute if needed. Archive
@@ -398,9 +453,18 @@ impl Server {
 }
 // Submission context identifies the origin, never the remote delivery server.
 fn enrich_from_queue_context(row: &mut Value, context: &Value) {
-    for field in ["from", "to", "subject"] {
+    for field in [
+        "from",
+        "to",
+        "subject",
+        "messageId",
+        "headerTo",
+        "headerCc",
+        "metadataCaptured",
+    ] {
         if row[field].as_str().is_some_and(str::is_empty)
             || row[field].as_array().is_some_and(Vec::is_empty)
+            || row[field].is_null()
         {
             row[field] = context[field].clone();
         }
@@ -635,24 +699,22 @@ pub(super) fn disk_capacity() -> Option<(u64, u64, u64)> {
     }
 }
 
+fn alert_evaluation(
+    rule: &AlertRule,
+    value: u64,
+    time: u64,
+    triggered: bool,
+    truncated: bool,
+) -> Value {
+    let live_measurement = matches!(rule.kind.as_str(), "queueBacklog" | "lowDiskSpace");
+    json!({"at":time,"value":value,"threshold":rule.threshold,"windowMinutes":rule.window_minutes,"after":if live_measurement {time}else{time.saturating_sub(u64::from(rule.window_minutes)*60)},"before":time.saturating_add(1),"rule":rule,"measurement":if live_measurement {"live"}else{"events"},"triggered":triggered,"truncated":truncated})
+}
+
 fn is_recent_failure(row: &Value, cutoff: u64) -> bool {
     row["createdAt"].as_u64().is_some_and(|t| t >= cutoff)
         && matches!(row["status"].as_str(), Some("failed" | "rejected"))
 }
 fn is_security_failure(row: &Value, cutoff: u64) -> bool {
-    let event = row["event"].as_str().unwrap_or_default();
     is_recent_failure(row, cutoff)
-        && (event.starts_with("auth.")
-            || event.starts_with("security.")
-            || matches!(
-                event,
-                "smtp.relay-not-allowed"
-                    | "smtp.auth-not-allowed"
-                    | "smtp.auth-required"
-                    | "smtp.auth-too-many-attempts"
-                    | "smtp.mail-from-not-allowed"
-                    | "smtp.mail-from-unauthorized"
-                    | "smtp.mail-from-unauthenticated"
-                    | "smtp.too-many-invalid-rcpt"
-            ))
+        && super::analytics::failure_category(row) == Some("securityFailure")
 }

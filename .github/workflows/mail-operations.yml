@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: 5570a19f62105a808f405bd1b3a06a73a9b0fc32
+          ref: 263056736ec1cc21963a0d13d548b1e8ebf2369d
           path: .bricify-webui
       - uses: actions/setup-node@v4
         with:
@@ -63,7 +63,9 @@ jobs:
       - name: Build isolated HTTP validation binary
         run: cargo build -p stalwart --no-default-features --features sqlite
       - name: Real HTTP, authorization, branding and restart verification
-        run: python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui "$RUNNER_TEMP/mail-operations-webui.zip"
+        run: |
+          python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui "$RUNNER_TEMP/mail-operations-webui.zip"
+          python3 tools/smoke_archive_attachments.py --binary target/debug/stalwart
       - name: Independent monitoring image
         run: |
           docker build -f Dockerfile.health-watch --build-arg SOURCE_REVISION="$GITHUB_SHA" -t mail-health-watch:verify .
