@@ -124,6 +124,22 @@ def main():
             for route in ['inbound','outbound','archive','alerts','audit']:
                 status, page, _ = call('/api/operations/'+route)
                 ok(status == 200 and isinstance(page.get('items'),list), route+' list responds with real persisted records')
+            for route in ['messages', 'events?category=deliveryFailure', 'events?category=nonDeliveryFailure']:
+                status, page, _ = call('/api/operations/'+route)
+                ok(status == 200 and isinstance(page.get('items'), list), 'optimized '+route+' contract')
+            end = int(time.time())
+            status, windowed, _ = call(f'/api/operations/dashboard?after={end-7200}&before={end}&timezoneOffset=480&bucket=hour')
+            ok(status == 200 and windowed['window']['timezoneOffset'] == 480 and 2 <= len(windowed['series']) <= 3,
+               'exact dashboard window, timezone and zero-filled hourly series')
+            ok(call('/api/operations/dashboard?after=200&before=100')[0] == 400, 'reversed dashboard range rejected')
+            ok(call('/api/operations/events?category=unsupported')[0] == 400, 'unsupported event category rejected')
+            ok(call('/api/operations/messages/not-an-id')[0] == 400, 'invalid trace identifier rejected')
+            ok(call('/api/operations/messages/123')[0] == 404, 'missing message timeline is not fabricated')
+            ok(call('/api/operations/messages', authenticated=False)[0] == 401, 'anonymous summary access denied')
+            ok(call('/api/operations/domain-health', authenticated=False)[0] == 401, 'anonymous domain health denied')
+            status, health, _ = call('/api/operations/domain-health')
+            ok(status == 200 and isinstance(health.get('domains'), list) and 'checkedAt' in health,
+               'bounded registered-domain health contract')
             audit_before = call('/api/operations/audit')[1]['total']
             ok(audit_before >= 2, 'brand and policy writes produce durable audit')
             status, session, _ = call('/jmap/session')

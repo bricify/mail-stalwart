@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//! Derived, bounded administrator views. Raw acceptance and archive remain authoritative.
+use super::*;
+use std::collections::{BTreeMap, HashSet};
+
+pub(super) fn business_failure(row: &Value) -> bool {
+    row["queueId"].as_str().is_some_and(|id| !id.is_empty())
+        && row["event"]
+            .as_str()
+            .is_some_and(|name| name.starts_with("delivery."))
+        && matches!(row["status"].as_str(), Some("failed" | "rejected"))
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Window {
+    after: u64,
+    before: u64,
+    offset: i64,
+    step: u64,
+}
+impl Window {
+    fn new(query: &OperationsQuery, time: u64) -> trc::Result<Self> {
+        if !(-720..=840).contains(&query.timezone_offset) {
+            return Err(invalid(
+                "Timezone offset must be -720 to 840 minutes east of UTC",
+            ));
+        }
+        let (after, before) = query.bounds()?;
+        let before = before.unwrap_or(time.saturating_add(1));
+        let after = after.unwrap_or_else(|| before.saturating_sub(30 * DAY));
+        let step = match query.bucket.as_deref().unwrap_or("day") {
+            "hour" => 3600,
+            "day" => DAY,
+            _ => return Err(invalid("Bucket must be hour or day")),
+        };
+        if before <= after
+            || before > 253_402_300_799
+            || before - after > 370 * DAY
+            || (before - after) / step > 10_000
+        {
+            return Err(invalid("Dashboard range must contain 1 second to 370 days"));
+        }
+        Ok(Self {
+            after,
+            before,
+            offset: i64::from(query.timezone_offset) * 60,
+            step,
+        })
+    }
+    fn bucket(&self, time: u64) -> i64 {
+        ((time as i64 + self.offset).div_euclid(self.step as i64)) * self.step as i64 - self.offset
+    }
+    fn label(&self, timestamp: i64) -> String {
+        let date = mail_parser::DateTime::from_timestamp(timestamp + self.offset);
+        if self.step == DAY {
+            format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+        } else {
+            format!(
+                "{:04}-{:02}-{:02} {:02}:00",
+                date.year, date.month, date.day, date.hour
+            )
+        }
+    }
+}
+
+fn aggregate_dashboard(
+    incoming: &[Value],
+    outgoing: &[Value],
+    system: &[Value],
+    query: &OperationsQuery,
+    window: Window,
+    time: u64,
+) -> Value {
+    let mut received = 0u64;
+    let mut sent = 0u64;
+    let mut failures = HashSet::new();
+    let mut failure_events = 0u64;
+    let mut other_failures = 0u64;
+    let mut legacy_failed = 0u64;
+    let mut recent = Vec::new();
+    let mut buckets = BTreeMap::<i64, [u64; 3]>::new();
+    let mut timestamp = window.bucket(window.after);
+    while timestamp < window.before as i64 {
+        buckets.insert(timestamp, [0; 3]);
+        timestamp += window.step as i64;
+    }
+    for (rows, inbound) in [(incoming, true), (outgoing, false), (system, false)] {
+        for row in rows.iter().filter(|r| {
+            live(r, time) && matches_query(r, query, (Some(window.after), Some(window.before)))
+        }) {
+            let event = row["event"].as_str().unwrap_or_default();
+            let timestamp = window.bucket(row["createdAt"].as_u64().unwrap_or_default());
+            let counts = buckets.entry(timestamp).or_default();
+            if inbound && event == "queue.message-queued" {
+                received += 1;
+                counts[0] += 1;
+            }
+            if !inbound && event == "queue.authenticated-message-queued" {
+                sent += 1;
+                counts[1] += 1;
+            }
+            if matches!(row["status"].as_str(), Some("failed" | "rejected")) {
+                legacy_failed += 1;
+                if business_failure(row) {
+                    let id = row["queueId"].as_str().unwrap().to_string();
+                    failures.insert(id.clone());
+                    failure_events += 1;
+                    counts[2] += 1;
+                    recent.push(row.clone());
+                } else {
+                    other_failures += 1;
+                }
+            }
+        }
+    }
+    recent.sort_by_key(|r| std::cmp::Reverse(r["createdAt"].as_u64().unwrap_or_default()));
+    recent.truncate(10);
+    json!({"received":received,"sent":sent,"failed":legacy_failed,"failedMessages":failures.len(),"failureEvents":failure_events,"securityRejectedEvents":other_failures,"series":buckets.into_iter().map(|(timestamp,c)|json!({"date":window.label(timestamp),"timestamp":timestamp,"received":c[0],"sent":c[1],"failed":c[2]})).collect::<Vec<_>>(),"recentFailures":recent,"window":{"after":window.after,"before":window.before,"timezoneOffset":query.timezone_offset,"bucket":query.bucket.as_deref().unwrap_or("day")},"snapshotAt":time,"failedUnit":"events","failedMessagesUnit":"messages with observed delivery failures, including subsequently successful retries","sentUnit":"authenticated submissions"})
+}
+
+impl Server {
+    pub(super) async fn operations_dashboard(
+        &self,
+        query: &OperationsQuery,
+        coverage: Option<u64>,
+        _: &OperationsConfig,
+    ) -> trc::Result<Value> {
+        let time = now();
+        let window = Window::new(query, time)?;
+        let (incoming, it) = self.operations_snapshot("inbound").await?;
+        let (outgoing, ot) = self.operations_snapshot("outbound").await?;
+        let (archives, at) = self.operations_snapshot("archive").await?;
+        let (system, st) = self.operations_snapshot("events").await?;
+        // Exact bounds and expiry are re-evaluated for EVERY request on shared immutable rows.
+        let mut result = aggregate_dashboard(&incoming, &outgoing, &system, query, window, time);
+        result["archived"] = json!(archives.iter().filter(|r| live(r, time)).count());
+        result["truncated"] = json!(it || ot || at || st);
+        // Re-read instantaneous state even when historical aggregation is cached.
+        let (pending, pt) = self.operations_pending().await?;
+        let (alerts, at) = self.operations_rows("alerts", MAX_SCAN).await?;
+        result["pending"] = json!(pending);
+        result["alerts"] = json!(
+            alerts
+                .iter()
+                .filter(|r| live(r, time) && r["status"] == "active")
+                .count()
+        );
+        result["unresolvedAlerts"] = json!(
+            alerts
+                .iter()
+                .filter(|r| live(r, time)
+                    && matches!(r["status"].as_str(), Some("active" | "acknowledged")))
+                .count()
+        );
+        result["truncated"] = json!(result["truncated"].as_bool().unwrap_or(false) || pt || at);
+        result["coverageStart"] = json!(coverage);
+        result["serverMemory"] = json!(
+            trc::Collector::collect_gauges(false)
+                .find(|g| g.id() == trc::MetricType::ServerMemory)
+                .map(|g| g.get())
+                .filter(|v| *v > 0)
+        );
+        let disk = worker::disk_capacity();
+        result["diskAvailableBytes"] = json!(disk.map(|d| d.0));
+        result["diskTotalBytes"] = json!(disk.map(|d| d.1));
+        result["diskUsedBytes"] = json!(disk.map(|d| d.1.saturating_sub(d.2)));
+        result["diskUsedPercent"] = json!(
+            disk.filter(|d| d.1 > 0)
+                .map(|d| 100.0 * d.1.saturating_sub(d.2) as f64 / d.1 as f64)
+        );
+        result["collectionWarnings"] = json!(self.operations_warnings().await?);
+        result["collector"] = json!(self.operations_get::<Value>("worker").await?);
+        result["telemetryGap"] = json!(self.operations_get::<Value>("telemetry-gap").await?);
+        result["refreshedAt"] = json!(time);
+        Ok(result)
+    }
+
+    pub async fn operations_messages(&self, query: OperationsQuery) -> trc::Result<Value> {
+        let (incoming, it) = self.operations_snapshot("inbound").await?;
+        let (outgoing, ot) = self.operations_snapshot("outbound").await?;
+        let (archives, at) = self.operations_snapshot("archive").await?;
+        let mut summaries = summarize_messages(&incoming, &outgoing, &archives, now());
+        let bounds = query.bounds()?;
+        summaries.retain(|row| matches_query(row, &query, bounds));
+        summaries
+            .sort_by_key(|row| std::cmp::Reverse(row["createdAt"].as_u64().unwrap_or_default()));
+        let total = summaries.len();
+        let limit = query.limit.clamp(1, 100);
+        let offset = query
+            .page
+            .checked_mul(limit)
+            .filter(|offset| *offset <= 1_000_000)
+            .ok_or_else(|| invalid("Page is too large"))?;
+        let items = summaries
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .collect::<Vec<_>>();
+        Ok(
+            json!({"items":items,"total":total,"page":query.page,"limit":limit,"truncated":it||ot||at,"coverageStart":self.operations_get::<u64>("coverage-start").await?,"collectionWarnings":self.operations_warnings().await?,"collector":self.operations_get::<Value>("worker").await?}),
+        )
+    }
+
+    pub async fn operations_message(&self, queue_id: &str) -> trc::Result<Option<Value>> {
+        if queue_id.is_empty()
+            || queue_id.len() > 20
+            || !queue_id.bytes().all(|c| c.is_ascii_digit())
+        {
+            return Err(invalid("Invalid queue id"));
+        }
+        let (incoming, it) = self.operations_snapshot("inbound").await?;
+        let (outgoing, ot) = self.operations_snapshot("outbound").await?;
+        let (archives, at) = self.operations_snapshot("archive").await?;
+        let incoming = incoming
+            .iter()
+            .filter(|row| row["queueId"] == queue_id && live(row, now()))
+            .cloned()
+            .collect::<Vec<_>>();
+        let outgoing = outgoing
+            .iter()
+            .filter(|row| row["queueId"] == queue_id && live(row, now()))
+            .cloned()
+            .collect::<Vec<_>>();
+        let Some(message) = summarize_messages(&incoming, &outgoing, &archives, now())
+            .into_iter()
+            .next()
+        else {
+            return Ok(None);
+        };
+        let mut events = incoming.into_iter().chain(outgoing).collect::<Vec<_>>();
+        events.sort_by_key(event_order);
+        let trace_truncated = events.len() > 1000;
+        if trace_truncated {
+            events.drain(..events.len() - 1000);
+        }
+        Ok(Some(
+            json!({"recipients":message["recipients"],"archiveId":message["archiveId"],"message":message,"events":events,"truncated":it||ot||at||trace_truncated,"coverageStart":self.operations_get::<u64>("coverage-start").await?,"collectionWarnings":self.operations_warnings().await?,"collector":self.operations_get::<Value>("worker").await?}),
+        ))
+    }
+}
+
+fn event_order(row: &Value) -> (u64, u64) {
+    (
+        row["createdAt"].as_u64().unwrap_or_default(),
+        row["id"]
+            .as_str()
+            .and_then(|id| id.parse().ok())
+            .unwrap_or_default(),
+    )
+}
+
+fn summarize_messages(
+    incoming: &[Value],
+    outgoing: &[Value],
+    archives: &[Value],
+    time: u64,
+) -> Vec<Value> {
+    let mut groups = BTreeMap::<String, Vec<&Value>>::new();
+    for row in incoming.iter().chain(outgoing).filter(|r| live(r, time)) {
+        if let Some(id) = row["queueId"].as_str().filter(|id| !id.is_empty()) {
+            groups.entry(id.into()).or_default().push(row);
+        }
+    }
+    let archive_ids = archives
+        .iter()
+        .filter(|row| live(row, time))
+        .filter_map(|row| Some((row["queueId"].as_str()?, row["id"].as_str()?)))
+        .collect::<BTreeMap<_, _>>();
+    groups.into_iter().map(|(queue_id,mut events)| {
+        events.sort_by_key(|row|event_order(row));
+        let accepted = events.iter().find(|r|r["durability"]=="transactional").copied();
+        let source = accepted.unwrap_or(events[0]);
+        let mut addresses = source["to"].as_array().cloned().unwrap_or_default();
+        if accepted.is_none() {
+            for event in &events {
+                if let Some(to) = event["to"].as_array() {
+                    for address in to {if !addresses.contains(address) {addresses.push(address.clone());}}
+                }
+            }
+        }
+        let recipients = addresses.iter().filter_map(Value::as_str).map(|address| {
+            // Old traces may have envelope addresses filled into absent event recipients.
+            // Require explicit recipient-scoped evidence; never infer delivery of all CCs.
+            let latest = events.iter().rev().find(|r| {
+                r["recipientScope"] == "event" && r["to"].as_array().is_some_and(|to|to.iter().any(|v|v.as_str()==Some(address)))
+                    && matches!(r["status"].as_str(),Some("transportAccepted"|"failed"|"rejected"|"deferred"))
+            });
+            json!({"address":address,"status":latest.map(|r|r["status"].as_str().unwrap()).unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"}),"lastEventAt":latest.map(|r|r["createdAt"].clone()).unwrap_or_else(||source["createdAt"].clone())})
+        }).collect::<Vec<_>>();
+        let statuses = recipients.iter().filter_map(|r|r["status"].as_str()).collect::<HashSet<_>>();
+        let status = if statuses.len()>1 {"partial"} else {statuses.into_iter().next().unwrap_or(if accepted.is_some(){"accepted"}else{"unknown"})};
+        json!({"id":queue_id,"queueId":queue_id,"createdAt":source["createdAt"],"lastEventAt":events.last().unwrap()["createdAt"],"from":source["from"],"to":addresses,"subject":source["subject"],"direction":source["direction"],"status":status,"recipients":recipients,"eventCount":events.len(),"archiveId":archive_ids.get(queue_id.as_str())})
+    }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn local_midnight_buckets_and_zero_intervals() {
+        let query = OperationsQuery {
+            after: Some("2026-12-13T15:00:00Z".into()),
+            before: Some("2026-12-13T18:00:00Z".into()),
+            timezone_offset: 480,
+            bucket: Some("hour".into()),
+            ..Default::default()
+        };
+        let window = Window::new(&query, 1797200000).unwrap();
+        let result = aggregate_dashboard(&[], &[], &[], &query, window, 1797200000);
+        assert_eq!(result["series"].as_array().unwrap().len(), 3);
+        assert_eq!(result["series"][0]["date"], "2026-12-13 23:00");
+        assert_eq!(result["series"][1]["date"], "2026-12-14 00:00");
+        assert_eq!(result["series"][1]["sent"], 0);
+    }
+    #[test]
+    fn business_failure_messages_are_deduplicated_and_exclude_protocol() {
+        let query = OperationsQuery {
+            after: Some("100".into()),
+            before: Some("200".into()),
+            ..Default::default()
+        };
+        let rows = vec![
+            json!({"expiresAt":9999999999u64,"createdAt":120,"queueId":"7","event":"delivery.connect-failed","status":"failed"}),
+            json!({"expiresAt":9999999999u64,"createdAt":130,"queueId":"7","event":"delivery.mail-from-rejected","status":"rejected"}),
+            json!({"expiresAt":9999999999u64,"createdAt":140,"event":"smtp.auth-failed","status":"failed"}),
+        ];
+        let result = aggregate_dashboard(
+            &[],
+            &rows,
+            &[],
+            &query,
+            Window::new(&query, 200).unwrap(),
+            200,
+        );
+        assert_eq!(result["failedMessages"], 1);
+        assert_eq!(result["failureEvents"], 2);
+        assert_eq!(result["securityRejectedEvents"], 1);
+        assert_eq!(result["recentFailures"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn per_recipient_retry_and_partial_delivery_do_not_fabricate_success() {
+        let accepted = json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":100,"durability":"transactional","direction":"outbound","to":["a@example.org","b@example.org"],"status":"accepted"});
+        let events = vec![
+            accepted.clone(),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":110,"to":["a@example.org"],"recipientScope":"event","status":"deferred"}),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":120,"to":["a@example.org"],"recipientScope":"event","status":"transportAccepted"}),
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":125,"to":["b@example.org"],"recipientScope":"event","status":"failed"}),
+        ];
+        let result = summarize_messages(&[], &events, &[], 130);
+        assert_eq!(result[0]["status"], "partial");
+        assert_eq!(result[0]["recipients"][0]["status"], "transportAccepted");
+        assert_eq!(result[0]["recipients"][1]["status"], "failed");
+        let legacy = vec![
+            accepted,
+            json!({"queueId":"9","expiresAt":9999999999u64,"createdAt":120,"to":["a@example.org","b@example.org"],"status":"transportAccepted"}),
+        ];
+        assert_eq!(
+            summarize_messages(&[], &legacy, &[], 130)[0]["status"],
+            "accepted"
+        );
+    }
+    #[test]
+    fn same_second_recipient_order_and_expired_envelope_are_conservative() {
+        let row = |id, status, address| json!({"id":id,"queueId":"7","createdAt":100,"expiresAt":200,"to":[address],"recipientScope":"event","status":status});
+        // Storage returns descending ids; chronological tie-breaking must reverse it.
+        let events = vec![
+            row("2", "transportAccepted", "a@example.org"),
+            row("1", "deferred", "a@example.org"),
+            row("3", "failed", "b@example.org"),
+        ];
+        let result = summarize_messages(&[], &events, &[], 150);
+        assert_eq!(result[0]["to"].as_array().unwrap().len(), 2);
+        assert_eq!(result[0]["recipients"][0]["status"], "transportAccepted");
+        assert_eq!(result[0]["status"], "partial");
+        let reversed = vec![
+            row("2", "failed", "a@example.org"),
+            row("1", "transportAccepted", "a@example.org"),
+        ];
+        assert_eq!(
+            summarize_messages(&[], &reversed, &[], 150)[0]["status"],
+            "failed"
+        );
+        assert!(summarize_messages(&[], &events, &[], 200).is_empty());
+    }
+}

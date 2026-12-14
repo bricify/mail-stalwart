@@ -25,6 +25,80 @@ use types::{blob::BlobClass, blob_hash::BlobHash};
 
 struct TempConfig(PathBuf);
 
+async fn put_operations_row(store: &Store, kind: &str, key_id: &str, row: serde_json::Value) {
+    let time = row["createdAt"].as_u64().unwrap();
+    // The namespace begins with the raw 0xff byte, not UTF-8 U+00ff.
+    let mut bytes = b"\xffbricify.operations.v1/".to_vec();
+    bytes.extend_from_slice(format!("{kind}/{time:020}-{key_id}").as_bytes());
+    let mut batch = BatchBuilder::new();
+    batch.set(
+        ValueClass::Any(AnyClass {
+            subspace: Subspace::System,
+            key: bytes,
+        }),
+        serde_json::to_vec(&row).unwrap(),
+    );
+    store.write_batch(&mut batch).await.unwrap();
+}
+
+#[test]
+fn operations_source_cache_never_extends_expired_message_visibility() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();let server=test_server(store.clone()).await;let time=now();let expiry=time+2;
+        put_operations_row(&store,"outbound","01",serde_json::json!({"id":"01","queueId":"55","createdAt":time,"expiresAt":expiry,"event":"queue.authenticated-message-queued","durability":"transactional","status":"accepted","to":["one@example.org"]})).await;
+        assert_eq!(server.operations_query("dashboard",OperationsQuery::default()).await.unwrap()["sent"],1);
+        tokio::time::sleep(std::time::Duration::from_millis(expiry.saturating_sub(now())*1000+50)).await;
+        // The source Arc remains cacheable; derived data must still expire now.
+        assert_eq!(server.operations_query("dashboard",OperationsQuery::default()).await.unwrap()["sent"],0);
+        assert_eq!(server.operations_query("messages",OperationsQuery::default()).await.unwrap()["total"],0);
+        assert!(server.operations_message("55").await.unwrap().is_none());
+    });
+}
+
+#[test]
+fn operations_message_trace_is_exact_and_expiry_and_snapshot_generation_are_respected() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();let server=test_server(store.clone()).await;
+        let time=now();
+        for (id,queue,status,expires) in [("01","42","accepted",time+3600),("02","42","failed",time-1),("03","420","failed",time+3600)] {
+            put_operations_row(&store,"outbound",id,serde_json::json!({"id":id,"createdAt":time,"expiresAt":expires,"queueId":queue,"event":"queue.authenticated-message-queued","status":status,"durability":"transactional","to":["one@example.org"]})).await;
+        }
+        let trace=server.operations_message("42").await.unwrap().unwrap();
+        assert_eq!(trace["events"].as_array().unwrap().len(),1);
+        assert_eq!(trace["events"][0]["queueId"],"42");
+        let first=server.operations_query("dashboard",OperationsQuery::default()).await.unwrap();
+        assert_eq!(first["sent"],2);
+        // A queue transaction changes the generation atomically, even if readers
+        // build a source snapshot before the batch commits.
+        let mut batch=BatchBuilder::new();let hash=BlobHash::generate(b"test");
+        server.operations_archive_queue(&mut batch,999,0,"outbound","127.0.0.1","a@example.org",vec!["b@example.org".into()],"new".into(),"test".into(),&hash,4).await.unwrap();
+        assert_eq!(server.operations_query("dashboard",OperationsQuery::default()).await.unwrap()["sent"],2);
+        store.write_batch(&mut batch).await.unwrap();
+        assert_eq!(server.operations_query("dashboard",OperationsQuery::default()).await.unwrap()["sent"],3);
+        assert_eq!(server.operations_query("outbound",OperationsQuery{queue_id:Some("42".into()),..Default::default()}).await.unwrap()["total"],1);
+    });
+}
+
+#[test]
+#[ignore = "100k real-store query benchmark; run with --include-ignored"]
+fn operations_100k_events_share_snapshot_across_exact_time_windows() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let store=EphemeralStore::open();let server=test_server(store.clone()).await;let time=now();
+        let row=serde_json::to_vec(&serde_json::json!({"createdAt":time,"expiresAt":time+86400,"queueId":"1","event":"delivery.failed","status":"failed"})).unwrap();
+        for chunk in 0..20 {let mut batch=BatchBuilder::new();for index in chunk*5000..(chunk+1)*5000 {
+            let mut key=b"\xffbricify.operations.v1/".to_vec();key.extend_from_slice(format!("outbound/{time:020}-{index:020}").as_bytes());
+            batch.set(ValueClass::Any(AnyClass{subspace:Subspace::System,key}),row.clone());
+        }store.write_batch(&mut batch).await.unwrap();}
+        let query=|end: u64|OperationsQuery{after:Some(time.saturating_sub(3600).to_string()),before:Some(end.to_string()),bucket:Some("hour".into()),..Default::default()};
+        let start=std::time::Instant::now();let cold=server.operations_query("dashboard",query(time+1)).await.unwrap();let cold_elapsed=start.elapsed();
+        let snapshot=server.inner.data.operations_rows_cache.lock().iter().find(|entry|entry.0=="outbound").unwrap().3.clone();
+        let start=std::time::Instant::now();let warm=server.operations_query("dashboard",query(time+2)).await.unwrap();let warm_elapsed=start.elapsed();
+        let same=server.inner.data.operations_rows_cache.lock().iter().find(|entry|entry.0=="outbound").unwrap().3.clone();
+        assert!(Arc::ptr_eq(&snapshot,&same));assert_eq!(cold["failureEvents"],100000);assert_eq!(warm["failureEvents"],100000);assert_eq!(warm["failedMessages"],1);assert_eq!(warm["window"]["before"],time+2);
+        eprintln!("operations 100k: metadata={} bytes; cold={:?}; exact-window warm={:?}; shared-source=true",row.len()*100000,cold_elapsed,warm_elapsed);
+    });
+}
+
 impl Drop for TempConfig {
     fn drop(&mut self) {
         // This unique path belongs only to this test. Registry initialization
@@ -329,6 +403,12 @@ fn operations_alerts_trigger_ack_recover_and_resolve_disabled_rules() {
             );
             server.operations_ack_alert(id).await.unwrap();
             server.operations_maintenance().await.unwrap();
+            let dashboard = server
+                .operations_query("dashboard", OperationsQuery::default())
+                .await
+                .unwrap();
+            assert_eq!(dashboard["alerts"], 0);
+            assert_eq!(dashboard["unresolvedAlerts"], 1);
             assert_eq!(
                 server
                     .operations_query("alerts", OperationsQuery::default())

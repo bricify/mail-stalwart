@@ -2,12 +2,13 @@
 //! Bricify's independently implemented, persistent mail operations ledger.
 //! This namespace is deliberately separate from registry schema objects.
 
+mod analytics;
+mod health;
 mod worker;
 
 use crate::Server;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use store::{
     IterateParams, Key, Subspace, ValueKey,
     write::{
@@ -22,6 +23,15 @@ const PREFIX: &[u8] = b"\xffbricify.operations.v1/";
 const MAX_SCAN: usize = 100_000;
 const MAX_QUERY_BYTES: usize = 16 * 1024 * 1024;
 const DAY: u64 = 86_400;
+/// At most four collections, each bounded by MAX_QUERY_BYTES before admission.
+/// Arc snapshots are shared by concurrent dashboard, summary and trace requests.
+pub type OperationsSnapshotCache = Vec<(
+    String,
+    u64,
+    Option<String>,
+    std::sync::Arc<Vec<Value>>,
+    bool,
+)>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -131,7 +141,7 @@ impl AlertRule {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct OperationsQuery {
     pub text: Option<String>,
@@ -141,6 +151,11 @@ pub struct OperationsQuery {
     pub before: Option<String>,
     pub status: Option<String>,
     pub direction: Option<String>,
+    pub queue_id: Option<String>,
+    pub category: Option<String>,
+    /// Minutes east of UTC. Explicit fixed offsets avoid server-local timezone drift.
+    pub timezone_offset: i32,
+    pub bucket: Option<String>,
     pub page: usize,
     pub limit: usize,
 }
@@ -154,6 +169,10 @@ impl Default for OperationsQuery {
             before: None,
             status: None,
             direction: None,
+            queue_id: None,
+            category: None,
+            timezone_offset: 0,
+            bucket: None,
             page: 0,
             limit: 50,
         }
@@ -275,12 +294,20 @@ impl OperationsApi for Server {
             }
         }
         batch.set(class("config"), encode(&config)?);
+        batch.set(class("snapshot-generation"), encode(&self.operations_id())?);
         self.store().write_batch(&mut batch).await.map(|_| ())
     }
     async fn operations_query(&self, kind: &str, query: OperationsQuery) -> trc::Result<Value> {
         if !matches!(
             kind,
-            "dashboard" | "inbound" | "outbound" | "archive" | "audit" | "alerts"
+            "dashboard"
+                | "messages"
+                | "events"
+                | "inbound"
+                | "outbound"
+                | "archive"
+                | "audit"
+                | "alerts"
         ) {
             return Err(invalid("Unknown operations collection"));
         }
@@ -289,7 +316,26 @@ impl OperationsApi for Server {
         if kind == "dashboard" {
             return self.operations_dashboard(&query, coverage, &config).await;
         }
-        let (rows, mut truncated) = self.operations_rows(kind, MAX_SCAN).await?;
+        if kind == "messages" {
+            return self.operations_messages(query).await;
+        }
+        let bounds = query.bounds()?;
+        if query
+            .category
+            .as_deref()
+            .is_some_and(|c| !matches!(c, "deliveryFailure" | "nonDeliveryFailure"))
+        {
+            return Err(invalid("Unknown event category"));
+        }
+        let (mut rows, mut truncated) = self.operations_rows_range(kind, MAX_SCAN, bounds).await?;
+        if kind == "events" {
+            for source in ["inbound", "outbound"] {
+                let (more, partial) = self.operations_rows_range(source, MAX_SCAN, bounds).await?;
+                rows.extend(more);
+                truncated |= partial;
+            }
+            rows.sort_by_key(|r| std::cmp::Reverse(r["createdAt"].as_u64().unwrap_or_default()));
+        }
         let time = now();
         let mut items = Vec::new();
         let mut total = 0usize;
@@ -307,6 +353,7 @@ impl OperationsApi for Server {
             &query.to,
             &query.status,
             &query.direction,
+            &query.queue_id,
         ]
         .iter()
         .any(|s| s.as_ref().is_some_and(|s| s.len() > 4096))
@@ -369,7 +416,14 @@ impl OperationsApi for Server {
         let config = self.operations_config().await?;
         let id = self.operations_id();
         let time = now();
-        self.operations_put(&format!("audit/{time:020}-{id}"),&json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.audit_days)*DAY,"actor":actor,"remoteIp":clipped(remote_ip,64),"action":clipped(action,128),"target":clipped(target,256),"outcome":clipped(outcome,256)})).await
+        // Human identity is a bounded historical label, not an authorization input.
+        // An unavailable/removed principal must not erase its immutable actor id.
+        let identity = self.try_account(actor).await.ok().flatten();
+        let actor_name = identity
+            .as_ref()
+            .map(|account| clipped(account.description.as_deref().unwrap_or(&account.name), 256));
+        let actor_email = identity.as_ref().map(|account| clipped(&account.name, 512));
+        self.operations_put(&format!("audit/{time:020}-{id}"),&json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.audit_days)*DAY,"actor":actor,"actorName":actor_name,"actorEmail":actor_email,"remoteIp":clipped(remote_ip,64),"action":clipped(action,128),"target":clipped(target,256),"outcome":clipped(outcome,256)})).await
     }
     async fn operations_archive(&self, id: &str) -> trc::Result<Option<ArchiveRecord>> {
         if !valid_id(id) {
@@ -439,6 +493,9 @@ impl Server {
             "inbound"
         };
         let accepted = json!({"id":format!("{time:020}-{queue_id:020}"),"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue_id.to_string(),"spanId":span_id.to_string(),"direction":direction,"from":clipped(from,512),"to":to,"subject":clipped(&subject,1024),"status":"accepted","event":event,"details":"Message committed to mail queue","remoteIp":remote_ip,"durability":"transactional"});
+        // The generation changes in the SAME transaction as acceptance. A request
+        // between archive_queue() and queue commit cannot cache the old ledger forever.
+        batch.set(class("snapshot-generation"), encode(&self.operations_id())?);
         batch.set(
             class(&format!("{kind}/{time:020}-{queue_id:020}")),
             encode(&accepted)?,
@@ -514,6 +571,13 @@ impl Server {
         if worker::disk_available_bytes().is_none() {
             warnings.push("Mail-volume free space is unknown; configure STALWART_OPERATIONS_DISK_PATH to an existing mail-data mount.".into());
         }
+        if self
+            .operations_get::<Value>("ingestion-retry")
+            .await?
+            .is_some_and(|state| state["active"] == true)
+        {
+            warnings.push("Event ingestion is retrying a retained batch; delivery telemetry may be delayed while maintenance continues.".into());
+        }
         Ok(warnings)
     }
     fn operations_id(&self) -> String {
@@ -535,10 +599,63 @@ impl Server {
         self.store().write_batch(&mut batch).await.map(|_| ())
     }
     async fn operations_rows(&self, kind: &str, limit: usize) -> trc::Result<(Vec<Value>, bool)> {
+        self.operations_rows_range(kind, limit, (None, None)).await
+    }
+    async fn operations_snapshot(
+        &self,
+        kind: &str,
+    ) -> trc::Result<(std::sync::Arc<Vec<Value>>, bool)> {
+        let generation = self.operations_get::<String>("snapshot-generation").await?;
+        let time = now();
+        let cached = {
+            self.inner
+                .data
+                .operations_rows_cache
+                .lock()
+                .iter()
+                .find(|(name, at, version, _, _)| {
+                    name == kind && *version == generation && at.saturating_add(60) > time
+                })
+                .map(|(_, _, _, rows, truncated)| (rows.clone(), *truncated))
+        };
+        if let Some(cached) = cached {
+            return Ok(cached);
+        }
+        let (rows, truncated) = self.operations_rows(kind, MAX_SCAN).await?;
+        let rows = std::sync::Arc::new(rows);
+        // Do not admit a snapshot if a concurrent committed write changed it.
+        if self.operations_get::<String>("snapshot-generation").await? == generation {
+            let mut cache = self.inner.data.operations_rows_cache.lock();
+            cache.retain(|(name, at, version, _, _)| {
+                name != kind && *version == generation && at.saturating_add(60) > time
+            });
+            if cache.len() >= 4 {
+                cache.remove(0);
+            }
+            cache.push((kind.into(), time, generation, rows.clone(), truncated));
+        }
+        Ok((rows, truncated))
+    }
+    async fn operations_rows_range(
+        &self,
+        kind: &str,
+        limit: usize,
+        bounds: (Option<u64>, Option<u64>),
+    ) -> trc::Result<(Vec<Value>, bool)> {
         let prefix = format!("{kind}/");
-        let begin = key_for(&prefix);
-        let mut end = begin.clone();
-        end.key.push(255);
+        let begin = key_for(
+            &bounds
+                .0
+                .map(|t| format!("{prefix}{t:020}"))
+                .unwrap_or_else(|| prefix.clone()),
+        );
+        let end = if let Some(time) = bounds.1 {
+            key_for(&format!("{prefix}{time:020}"))
+        } else {
+            let mut end = key_for(&prefix);
+            end.key.push(255);
+            end
+        };
         let mut rows = Vec::new();
         let mut bytes = 0usize;
         let mut byte_limit = false;
@@ -587,59 +704,6 @@ impl Server {
             .await?;
         Ok((total.min(MAX_SCAN as u64), total > MAX_SCAN as u64))
     }
-    async fn operations_dashboard(
-        &self,
-        query: &OperationsQuery,
-        coverage: Option<u64>,
-        _: &OperationsConfig,
-    ) -> trc::Result<Value> {
-        let bounds = query.bounds()?;
-        let time = now();
-        let (incoming, it) = self.operations_rows("inbound", MAX_SCAN).await?;
-        let (outgoing, ot) = self.operations_rows("outbound", MAX_SCAN).await?;
-        let (archives, at) = self.operations_rows("archive", MAX_SCAN).await?;
-        let (alerts, lt) = self.operations_rows("alerts", MAX_SCAN).await?;
-        let mut received = 0u64;
-        let mut sent = 0u64;
-        let mut failed = 0u64;
-        let mut series = BTreeMap::<String, [u64; 3]>::new();
-        let mut recent = Vec::new();
-        for (rows, inbound) in [(&incoming, true), (&outgoing, false)] {
-            let mut recent_in_direction = 0;
-            for row in rows
-                .iter()
-                .filter(|r| live(r, time) && matches_query(r, query, bounds))
-            {
-                let event = row["event"].as_str().unwrap_or_default();
-                let status = row["status"].as_str().unwrap_or_default();
-                let day = day_string(row["createdAt"].as_u64().unwrap_or_default());
-                let counts = series.entry(day).or_default();
-                // Count message acceptance once, not every SMTP processing event.
-                if inbound && event == "queue.message-queued" {
-                    received += 1;
-                    counts[0] += 1
-                }
-                if !inbound && event == "queue.authenticated-message-queued" {
-                    sent += 1;
-                    counts[1] += 1
-                }
-                if matches!(status, "failed" | "rejected") {
-                    failed += 1;
-                    counts[2] += 1;
-                    if recent_in_direction < 10 {
-                        recent.push(row.clone());
-                        recent_in_direction += 1;
-                    }
-                }
-            }
-        }
-        recent.sort_by_key(|r| std::cmp::Reverse(r["createdAt"].as_u64().unwrap_or_default()));
-        recent.truncate(10);
-        let (pending, pt) = self.operations_pending().await?;
-        Ok(
-            json!({"coverageStart":coverage,"received":received,"sent":sent,"failed":failed,"pending":pending,"archived":archives.iter().filter(|r|live(r,time)).count(),"alerts":alerts.iter().filter(|r|live(r,time)&&r["status"]=="active").count(),"series":series.into_iter().map(|(date,c)|json!({"date":date,"received":c[0],"sent":c[1],"failed":c[2]})).collect::<Vec<_>>(),"recentFailures":recent,"truncated":it||ot||at||lt||pt,"serverMemory":trc::Collector::collect_gauges(false).find(|g|g.id()==trc::MetricType::ServerMemory).map(|g|g.get()).filter(|value| *value > 0),"diskAvailableBytes":worker::disk_available_bytes(),"collectionWarnings":self.operations_warnings().await?,"collector":self.operations_get::<Value>("worker").await?,"telemetryGap":self.operations_get::<Value>("telemetry-gap").await?,"failedUnit":"events","sentUnit":"authenticated submissions"}),
-        )
-    }
 }
 fn encode<T: Serialize>(value: &T) -> trc::Result<Vec<u8>> {
     serde_json::to_vec(value).map_err(|_| invalid("Cannot encode operations data"))
@@ -675,10 +739,6 @@ fn live(row: &Value, time: u64) -> bool {
         .as_u64()
         .is_some_and(|expiry| expiry > time)
 }
-fn day_string(time: u64) -> String {
-    let d = mail_parser::DateTime::from_timestamp(time as i64);
-    format!("{:04}-{:02}-{:02}", d.year, d.month, d.day)
-}
 impl OperationsQuery {
     fn bounds(&self) -> trc::Result<(Option<u64>, Option<u64>)> {
         let parse = |s: &Option<String>| {
@@ -712,6 +772,22 @@ fn matches_query(row: &Value, query: &OperationsQuery, bounds: (Option<u64>, Opt
     let time = row["createdAt"].as_u64().unwrap_or_default();
     if bounds.0.is_some_and(|a| time < a) || bounds.1.is_some_and(|b| time >= b) {
         return false;
+    }
+    if query
+        .queue_id
+        .as_ref()
+        .is_some_and(|id| row["queueId"].as_str() != Some(id))
+    {
+        return false;
+    }
+    if let Some(category) = query.category.as_deref() {
+        let business = analytics::business_failure(row);
+        if (category == "deliveryFailure" && !business)
+            || (category == "nonDeliveryFailure"
+                && (business || !matches!(row["status"].as_str(), Some("failed" | "rejected"))))
+        {
+            return false;
+        }
     }
     let contains = |value: &Value, filter: &Option<String>| {
         filter

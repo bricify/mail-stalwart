@@ -12,7 +12,7 @@ import ssl
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 import mail_health_watch as watch
 
@@ -156,6 +156,43 @@ class WatchTests(unittest.TestCase):
             connection.connect()
             create.assert_called_once_with(("93.184.216.34", 443), 2)
             self.assertEqual(wrap.call_args.kwargs["server_hostname"], "example.com")
+
+    def test_smtp_starttls_verifies_hostname_and_never_sends_mail(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.ehlo.return_value = (250, b"STARTTLS")
+        client.sock.getpeercert.return_value = {"notAfter": "Jan 20 00:00:00 2030 GMT"}
+        with patch.object(watch.smtplib, "SMTP", return_value=client) as smtp, patch.object(watch.time, "time", return_value=1893456000):
+            result = watch.smtp_probe("smtp.example.test", 25, "starttls", 2)
+        self.assertTrue(result["healthy"])
+        self.assertEqual(result["status"], "pass")
+        smtp.assert_called_once_with("smtp.example.test", 25, timeout=2)
+        context = client.starttls.call_args.kwargs["context"]
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(client.ehlo.call_count, 2)
+        client.login.assert_not_called()
+        client.mail.assert_not_called()
+        client.rcpt.assert_not_called()
+        client.data.assert_not_called()
+
+    def test_smtp_implicit_tls_and_certificate_warning(self):
+        client = MagicMock()
+        client.__enter__.return_value = client
+        client.ehlo.return_value = (250, b"ok")
+        client.sock.getpeercert.return_value = {"notAfter": "Jan 02 00:00:00 2030 GMT"}
+        with patch.object(watch.smtplib, "SMTP_SSL", return_value=client) as smtp, patch.object(watch.time, "time", return_value=1893456000):
+            result = watch.smtp_probe("smtp.example.test", 465, "implicit", 2)
+        self.assertEqual(result["status"], "certificate_expiring")
+        self.assertEqual(result["certificateDaysRemaining"], 1)
+        self.assertTrue(smtp.call_args.kwargs["context"].check_hostname)
+        client.starttls.assert_not_called()
+
+    def test_smtp_tls_failure_does_not_echo_server_or_exception(self):
+        with patch.object(watch.smtplib, "SMTP", side_effect=ssl.SSLError("private-host secret banner")):
+            result = watch.smtp_probe("private-host", 25, "starttls", 2)
+        self.assertEqual(result, {"healthy": False, "status": "smtp_tls_probe_failed"})
+        self.assertNotIn("private-host", json.dumps(result))
 
     def test_atomic_state_reopen_corruption_and_lock(self):
         with tempfile.TemporaryDirectory() as directory:

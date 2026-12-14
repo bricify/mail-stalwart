@@ -64,6 +64,9 @@ fn query_parameters(params: &UrlParams<'_>) -> trc::Result<OperationsQuery> {
         "before",
         "status",
         "direction",
+        "queueId",
+        "category",
+        "bucket",
     ] {
         if let Some(text) = params.get(name) {
             if text.len() > 1024 {
@@ -71,6 +74,13 @@ fn query_parameters(params: &UrlParams<'_>) -> trc::Result<OperationsQuery> {
             }
             value[name] = Value::String(text.to_string());
         }
+    }
+    if let Some(offset) = params.get("timezoneOffset") {
+        value["timezoneOffset"] = json!(
+            offset
+                .parse::<i32>()
+                .map_err(|_| bad_parameters("Invalid timezone offset"))?
+        );
     }
     serde_json::from_value(value).map_err(|_| bad_parameters("Invalid query parameters"))
 }
@@ -110,11 +120,38 @@ fn mime_preview(raw: &[u8]) -> Value {
             })
         })
         .collect::<Vec<_>>();
+    let headers = message.headers().iter().filter(|header| matches!(header.name().as_str().to_ascii_lowercase().as_str(),"from"|"to"|"cc"|"date"|"subject"|"message-id"|"authentication-results"|"received-spf"|"dkim-signature"|"content-type"))
+        .take(32).map(|header|json!({"name":header.name().as_str(),"value":String::from_utf8_lossy(header.raw_value()).chars().take(4096).collect::<String>().trim()})).collect::<Vec<_>>();
+    let authentication_results = headers
+        .iter()
+        .filter(|header| {
+            header["name"]
+                .as_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("Authentication-Results"))
+        })
+        .map(|header| header["value"].clone())
+        .collect::<Vec<_>>();
+    let cc = message
+        .cc()
+        .map(|addresses| {
+            addresses
+                .mailboxes()
+                .filter_map(|mailbox| mailbox.address())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     json!({
         "subject":message.subject().unwrap_or_default().chars().take(1024).collect::<String>(),
         "text":text,
         "textTruncated":text_truncated,
         "attachments":attachments,
+        "cc":cc,
+        "messageId":message.message_id(),
+        "date":message.headers().get("Date").map(|header|String::from_utf8_lossy(header.raw_value()).trim().to_string()),
+        "headers":headers,
+        "authenticationResults":authentication_results,
+        "authenticationResultsSource":"Untrusted statements present in the retained message headers; not independently verified by this preview.",
     })
 }
 
@@ -198,7 +235,8 @@ impl OperationsHttpApi for Server {
                 Ok(json_response(json!({"ok":true})))
             }
             (
-                "dashboard" | "inbound" | "outbound" | "archive" | "audit" | "alerts",
+                "dashboard" | "messages" | "events" | "inbound" | "outbound" | "archive" | "audit"
+                | "alerts",
                 &Method::GET,
                 1,
             ) => {
@@ -206,6 +244,32 @@ impl OperationsHttpApi for Server {
                 self.operations_audit(actor, &remote_ip, "operations.query", route, "access")
                     .await?;
                 Ok(json_response(self.operations_query(route, query).await?))
+            }
+            ("messages", &Method::GET, 2) => {
+                self.operations_audit(
+                    actor,
+                    &remote_ip,
+                    "operations.message.trace",
+                    &path[1],
+                    "access",
+                )
+                .await?;
+                let value = self
+                    .operations_message(&path[1])
+                    .await?
+                    .ok_or_else(|| trc::ResourceEvent::NotFound.into_err())?;
+                Ok(json_response(value))
+            }
+            ("domain-health", &Method::GET, 1) => {
+                self.operations_audit(
+                    actor,
+                    &remote_ip,
+                    "operations.domain.health",
+                    "registered domains",
+                    "access",
+                )
+                .await?;
+                Ok(json_response(self.operations_domain_health().await?))
             }
             ("alerts", &Method::POST, 3) if path[2] == "ack" && valid_record_id(&path[1]) => {
                 auth.access_token
@@ -321,6 +385,14 @@ mod tests {
         assert!(!valid_record_id("../secret"));
         assert!(!valid_record_id("x\r\nX-Foo: evil"));
         assert!(valid_record_id("archive_123-456"));
+        let query = query_parameters(&UrlParams::new(Some(
+            "queueId=123&category=deliveryFailure&timezoneOffset=480&bucket=hour",
+        )))
+        .unwrap();
+        assert_eq!(query.queue_id.as_deref(), Some("123"));
+        assert_eq!(query.timezone_offset, 480);
+        assert_eq!(query.category.as_deref(), Some("deliveryFailure"));
+        assert!(query_parameters(&UrlParams::new(Some("timezoneOffset=invalid"))).is_err());
     }
 
     #[test]
@@ -333,5 +405,20 @@ mod tests {
         assert_eq!(preview["attachments"][0]["size"], 3);
         assert!(preview.get("html").is_none());
         assert!(preview.get("raw").is_none());
+    }
+    #[test]
+    fn preview_headers_do_not_promote_claimed_authentication_or_expose_bcc() {
+        let preview=mime_preview(b"From: a@example.org\r\nTo: b@example.org\r\nCc: c@example.org\r\nBcc: hidden@example.org\r\nMessage-ID: <local@example.org>\r\nAuthentication-Results: forged.example; dkim=pass\r\nX-Private-Token: secret\r\n\r\nBody\r\n");
+        assert_eq!(preview["messageId"], "local@example.org");
+        assert_eq!(preview["cc"][0], "c@example.org");
+        assert!(
+            preview["authenticationResultsSource"]
+                .as_str()
+                .unwrap()
+                .contains("Untrusted")
+        );
+        let headers = preview["headers"].to_string();
+        assert!(!headers.contains("hidden@example.org"));
+        assert!(!headers.contains("secret"));
     }
 }

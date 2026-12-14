@@ -109,3 +109,23 @@ shown as unknown rather than zero free space or a healthy disk.
 The monitoring image includes its AGPL license and source pointer. Set
 `MAIL_WATCH_SOURCE_REVISION` to the exact Git commit when building for distribution;
 the verification workflow supplies its immutable commit automatically.
+
+## Optional SMTP and certificate checks
+
+The probe can additionally check SMTP EHLO, STARTTLS (or implicit TLS), and the
+certificate expiry without authenticating or submitting a message:
+
+```sh
+python3 -B tools/mail_health_watch.py --url https://mx.bricify.com/healthz/live \
+  --smtp-host mx.bricify.com --smtp-port 25 --smtp-tls starttls \
+  --cert-warning-days 14 --state /var/lib/mail-watch/state.json
+```
+
+`--smtp-tls implicit` supports a separately enabled implicit-TLS listener.
+Certificates are always validated against the configured SMTP hostname, with no
+insecure fallback. A certificate within the warning threshold contributes to the
+same incident state as a failing HTTP/SMTP check. Structured stdout `checks`
+distinguishes HTTP availability, SMTP/TLS failure and certificate expiry; it never
+prints the host, server banner or exception. The monitor does not perform AUTH,
+MAIL, RCPT or DATA, so SMTP success is only protocol availability, not delivery.
+This feature remains opt-in and has not been deployed to a second host.

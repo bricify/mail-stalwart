@@ -1,7 +1,7 @@
 name: Mail operations verification
 on:
   push:
-    branches: [main, feature/mail-operations]
+    branches: [main, feature/mail-operations, feature/mail-optimization]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 permissions:
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: a3f0d91fb5e72f3b23d996d564f7ef439711e769
+          ref: 7d153489e4ca52f7aedb6c3b3cf32fd1adae81cd
           path: .bricify-webui
       - uses: actions/setup-node@v4
         with:

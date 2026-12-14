@@ -107,6 +107,8 @@ impl Data {
             queue_status: true.into(),
             applications,
             brands: Default::default(),
+            operations_domain_health_cache: Default::default(),
+            operations_rows_cache: Default::default(),
             smtp_connectors: TlsConnectors::try_new().failed("Failed to build TLS connectors"),
             memory_budget: Default::default(),
             #[cfg(feature = "exchange")]
@@ -298,6 +300,8 @@ impl Default for Data {
             queue_status: true.into(),
             applications: WebApplications::new(),
             brands: Default::default(),
+            operations_domain_health_cache: Default::default(),
+            operations_rows_cache: Default::default(),
             smtp_connectors: TlsConnectors::try_new().unwrap(),
             memory_budget: Default::default(),
             #[cfg(feature = "exchange")]

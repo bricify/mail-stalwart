@@ -13,6 +13,7 @@ import json
 import os
 import signal
 import socket
+import smtplib
 import ssl
 import tempfile
 import threading
@@ -131,6 +132,32 @@ def probe(endpoint: Endpoint, timeout: float) -> bool:
         return status == 200 and isinstance(document, dict) and document.get("status") == 200
     except (WatchError, ValueError, UnicodeError):
         return False
+
+
+def smtp_probe(host: str, port: int, mode: str, timeout: float, warning_days: int = 14) -> dict:
+    """Probe only EHLO/STARTTLS; never AUTH, MAIL FROM, RCPT TO or DATA.
+
+    Certificates are always verified against the configured SMTP hostname.
+    No server banner, hostname, endpoint or exception text enters output.
+    """
+    try:
+        context = ssl.create_default_context()
+        client_type = smtplib.SMTP_SSL if mode == "implicit" else smtplib.SMTP
+        options = {"context": context} if mode == "implicit" else {}
+        with client_type(host, port, timeout=timeout, **options) as client:
+            if client.ehlo()[0] != 250:
+                return {"healthy": False, "status": "smtp_ehlo_failed"}
+            if mode == "starttls":
+                client.starttls(context=context)
+                if client.ehlo()[0] != 250:
+                    return {"healthy": False, "status": "smtp_tls_ehlo_failed"}
+            cert = client.sock.getpeercert()
+            expires_at = int(ssl.cert_time_to_seconds(cert["notAfter"]))
+            days = int((expires_at - time.time()) // 86400)
+            return {"healthy": days >= 0, "status": "certificate_expiring" if days < warning_days else "pass",
+                    "certificateExpiresAt": expires_at, "certificateDaysRemaining": days}
+    except (OSError, smtplib.SMTPException, ssl.SSLError, KeyError, ValueError):
+        return {"healthy": False, "status": "smtp_tls_probe_failed"}
 
 
 def notify(endpoint: Endpoint, payload: dict, timeout: float) -> bool:
@@ -277,6 +304,10 @@ def main(argv=None) -> int:
     parser.add_argument("--recoveries", type=int, default=2)
     parser.add_argument("--cooldown", type=int, default=900)
     parser.add_argument("--timeout", type=int, default=10)
+    parser.add_argument("--smtp-host", help="Optional SMTP hostname for EHLO and verified TLS checks; no mail is sent")
+    parser.add_argument("--smtp-port", type=int, default=25)
+    parser.add_argument("--smtp-tls", choices=["starttls", "implicit"], default="starttls")
+    parser.add_argument("--cert-warning-days", type=int, default=14)
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-test-http-loopback", action="store_true", help="Tests only: permit HTTP on loopback")
@@ -284,6 +315,10 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if not all(1 <= value <= 86400 for value in (args.interval, args.failures, args.recoveries, args.cooldown, args.timeout)):
         parser.error("Numeric options must be between 1 and 86400")
+    if not 1 <= args.smtp_port <= 65535 or not 1 <= args.cert_warning_days <= 365:
+        parser.error("SMTP port must be 1–65535 and certificate warning days 1–365")
+    if args.smtp_host and (any(ord(c) < 33 or ord(c) >= 127 for c in args.smtp_host) or any(c in args.smtp_host for c in "/@?#")):
+        parser.error("Use a hostname or IP address for --smtp-host")
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
@@ -294,10 +329,15 @@ def main(argv=None) -> int:
         with state_lock(args.state):
             state = load_state(args.state)
             while not stop.is_set():
-                result = tick(state, probe(endpoint, args.timeout), int(time.time()), failures=args.failures,
+                checks = {"http": {"healthy": probe(endpoint, args.timeout)}}
+                if args.smtp_host:
+                    checks["smtpTls"] = smtp_probe(args.smtp_host, args.smtp_port, args.smtp_tls, args.timeout, args.cert_warning_days)
+                healthy = all(check["healthy"] and check.get("status") != "certificate_expiring" for check in checks.values())
+                result = tick(state, healthy, int(time.time()), failures=args.failures,
                               recoveries=args.recoveries, cooldown=args.cooldown, retry_interval=args.interval,
                               send=(lambda payload: notify(webhook, payload, args.timeout)) if webhook else None,
                               dry_run=args.dry_run)
+                result["checks"] = checks
                 save_state(args.state, state)
                 print(json.dumps(result, separators=(",", ":")), flush=True)
                 if args.once:

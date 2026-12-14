@@ -196,6 +196,9 @@ pub struct Data {
 
     pub applications: WebApplications,
     pub brands: Mutex<BrandCache>,
+    /// Small, short-lived derived snapshots; never caches permissions or access audit.
+    pub operations_domain_health_cache: Mutex<Option<(u64, serde_json::Value)>>,
+    pub operations_rows_cache: Mutex<operations::OperationsSnapshotCache>,
 
     pub smtp_connectors: TlsConnectors,
     pub memory_budget: MemoryBudget,

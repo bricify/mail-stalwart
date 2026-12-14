@@ -75,18 +75,28 @@ pub async fn start_operations_worker(server: Server) -> trc::Result<tokio::task:
     Ok(tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(60));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut retry_interval = tokio::time::interval(Duration::from_secs(5));
+        retry_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut retry_events = None;
         loop {
             let Some(inner) = inner.upgrade() else { break };
             let server = inner.build_server();
             tokio::select! {
-                events=rx.recv()=>{
+                events=rx.recv(), if retry_events.is_none()=>{
                     let Some(events)=events else {break};
                     // Keep the current batch across temporary failures. Producer capacity
                     // is finite; dropped-event notices and collector health remain visible.
-                    loop {
-                        match server.operations_ingest(&events).await {
-                            Ok(())=>break,
-                            Err(err)=>{eprintln!("Bricify operations persistence failed; retrying retained batch: {err}");tokio::time::sleep(Duration::from_secs(5)).await;}
+                    if let Err(err) = server.operations_ingest(&events).await {
+                        eprintln!("Bricify operations persistence failed; retaining batch for retry: {err}");
+                        let _ = server.operations_put("ingestion-retry",&json!({"active":true,"since":now()})).await;
+                        retry_events = Some(events);
+                    }
+                }
+                _=retry_interval.tick(), if retry_events.is_some()=>{
+                    if let Some(events) = retry_events.as_ref() {
+                        match server.operations_ingest(events).await {
+                            Ok(()) => retry_events = None,
+                            Err(err) => eprintln!("Bricify operations persistence retry failed: {err}"),
                         }
                     }
                 }
@@ -163,7 +173,14 @@ impl Server {
             } else {
                 kind
             };
-            let status = event_status(event_name);
+            let status = if data["code"]
+                .as_u64()
+                .is_some_and(|code| (400..500).contains(&code))
+            {
+                "deferred"
+            } else {
+                event_status(event_name)
+            };
             // Only explicitly safe metadata fields are persisted. Raw protocol bodies,
             // authentication tokens, credentials and nested error payloads are excluded.
             let details = event_summary(event.inner.typ, data);
@@ -176,7 +193,8 @@ impl Server {
                 Value::String(s) => vec![clipped(s, 512)],
                 _ => vec![],
             };
-            let mut row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue,"spanId":span,"direction":if kind=="outbound"{"outbound"}else if kind=="inbound"{"inbound"}else{"system"},"from":text("from"),"to":to,"subject":"","status":status,"event":event_name,"details":clipped(&details,1024),"remoteIp":text("remoteIp"),"durability":"telemetry"});
+            let recipient_scope = if to.is_empty() { "envelope" } else { "event" };
+            let mut row = json!({"id":id,"createdAt":time,"expiresAt":time+u64::from(config.history_days)*DAY,"queueId":queue,"spanId":span,"direction":if kind=="outbound"{"outbound"}else if kind=="inbound"{"inbound"}else{"system"},"from":text("from"),"to":to,"recipientScope":recipient_scope,"subject":"","status":status,"event":event_name,"details":clipped(&details,1024),"remoteIp":text("remoteIp"),"durability":"telemetry"});
             if let Some(context) = &context {
                 enrich_from_queue_context(&mut row, context);
             }
@@ -186,7 +204,16 @@ impl Server {
             }
         }
         batch.set(class("worker"),encode(&json!({"updatedAt":now(),"status":"running","telemetryDurability":"best-effort","acceptanceDurability":"transactional"}))?);
-        self.store().write_batch(&mut batch).await.map(|_| ())
+        if !events.is_empty() {
+            batch.set(class("snapshot-generation"), encode(&self.operations_id())?);
+        }
+        batch.set(
+            class("ingestion-retry"),
+            encode(&json!({"active":false,"updatedAt":now()}))?,
+        );
+        self.store().write_batch(&mut batch).await?;
+        self.inner.data.operations_rows_cache.lock().clear();
+        Ok(())
     }
     /// Runs one bounded collector maintenance pass (also used by deployment checks).
     pub async fn operations_maintenance(&self) -> trc::Result<()> {
@@ -365,6 +392,7 @@ impl Server {
             batch.set(class(&cursor_key), encode(&next)?);
         }
         batch.set(class("worker"),encode(&json!({"updatedAt":time,"status":"running","telemetryDurability":"best-effort","acceptanceDurability":"transactional"}))?);
+        batch.set(class("snapshot-generation"), encode(&self.operations_id())?);
         self.store().write_batch(&mut batch).await.map(|_| ())
     }
 }
@@ -448,7 +476,7 @@ fn max_string(v: &Value) -> String {
     v.as_str().map(|s| clipped(s, 512)).unwrap_or_default()
 }
 fn event_status(name: &str) -> &'static str {
-    if name.ends_with("delivered") {
+    if name.ends_with("delivered") || name == "delivery.dsn-success" {
         "transportAccepted"
     } else if name.contains("rejected")
         || name.contains("blocked")
@@ -577,6 +605,10 @@ mod tests {
 /// Available bytes on the configured mail volume, never an invented healthy value.
 /// A missing path or unsupported platform is reported as unknown.
 pub(super) fn disk_available_bytes() -> Option<u64> {
+    disk_capacity().map(|disk| disk.0)
+}
+/// Available to the process, total capacity, and all free blocks (including reserved).
+pub(super) fn disk_capacity() -> Option<(u64, u64, u64)> {
     #[cfg(unix)]
     {
         let path = std::env::var("STALWART_OPERATIONS_DISK_PATH")
@@ -589,7 +621,11 @@ pub(super) fn disk_available_bytes() -> Option<u64> {
         }
         // SAFETY: successful statvfs initialized the entire output structure.
         let stat = unsafe { stat.assume_init() };
-        (stat.f_bavail as u64).checked_mul(stat.f_frsize as u64)
+        Some((
+            (stat.f_bavail as u64).checked_mul(stat.f_frsize as u64)?,
+            (stat.f_blocks as u64).checked_mul(stat.f_frsize as u64)?,
+            (stat.f_bfree as u64).checked_mul(stat.f_frsize as u64)?,
+        ))
     }
     #[cfg(not(unix))]
     {
