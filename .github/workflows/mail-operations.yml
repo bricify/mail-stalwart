@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: 7d153489e4ca52f7aedb6c3b3cf32fd1adae81cd
+          ref: 5570a19f62105a808f405bd1b3a06a73a9b0fc32
           path: .bricify-webui
       - uses: actions/setup-node@v4
         with:
