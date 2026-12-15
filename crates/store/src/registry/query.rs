@@ -859,7 +859,6 @@ impl RegistryQuery {
         }
     }
 
-
     pub fn filter(mut self, filter: RegistryFilter) -> Self {
         self.filters.push(filter);
         self

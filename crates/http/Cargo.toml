@@ -48,6 +48,5 @@ jmap-tools = { path = "../jmap-tools" }
 [features]
 exchange = ["dep:exchange", "common/exchange"]
 dev_mode = []
-
 [lints]
 workspace = true

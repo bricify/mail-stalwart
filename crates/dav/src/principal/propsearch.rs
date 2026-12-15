@@ -106,7 +106,6 @@ impl PrincipalPropSearch for Server {
                         .await
                         .caused_by(trc::location!())?
                     {
-                        
                         let is_allowed = true;
                         if is_allowed {
                             matches.insert(account_id);

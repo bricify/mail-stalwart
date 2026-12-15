@@ -179,7 +179,7 @@ pub(crate) async fn report_get(
 ) -> trc::Result<RegistryGetResponse<'_>> {
     let object_id = get.object_type.to_id();
     let external_query = RegistryQuery::new(get.object_type);
-    
+
     let external_query = external_query.greater_than(Property::ExpiresAt, 0u64);
     let ids = if let Some(ids) = get.ids.take() {
         ids

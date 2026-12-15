@@ -1,0 +1,110 @@
+name: Mail operations verification
+on:
+  push:
+    branches: [main, feature/mail-operations, feature/mail-optimization]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mail-operations-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      COMMUNITY_WEBUI_REVISION: b84a04a4045f51dca80309b81f90202c50724684
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_INCREMENTAL: "false"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_TEST_INCREMENTAL: "false"
+      CARGO_BUILD_JOBS: "2"
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_LOG: sccache::server=debug
+      ACTIONS_CACHE_SERVICE_V2: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Fetch only selected commit and complete main lineage
+        env:
+          COMMUNITY_CANDIDATE: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$COMMUNITY_CANDIDATE"
+          git config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+          git config remote.origin.tagOpt --no-tags
+          depth_args=()
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then depth_args=(--unshallow); fi
+          git fetch --no-tags "${depth_args[@]}" origin "$COMMUNITY_CANDIDATE" '+refs/heads/main:refs/remotes/origin/main'
+      - name: Community history gate
+        run: |
+          python3 tools/test_clean_history.py
+          python3 tools/check_clean_history.py --main-ref refs/remotes/origin/main
+      - name: Community source gates
+        run: |
+          python3 tools/check_community.py
+          python3 tools/test_community_gate.py
+          python3 tools/test_mail_health_watch.py
+      - name: Require an exact WebUI commit
+        run: |
+          [[ "$COMMUNITY_WEBUI_REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'A reviewed clean WebUI commit must be pinned'; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          repository: bricify/mail-stalwart-webui
+          ref: ${{ env.COMMUNITY_WEBUI_REVISION }}
+          path: .bricify-webui
+          fetch-depth: 1
+          fetch-tags: false
+      - name: Complete and verify pinned WebUI lineage
+        run: |
+          test "$(git -C .bricify-webui rev-parse HEAD)" = "$COMMUNITY_WEBUI_REVISION"
+          git -C .bricify-webui config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+          git -C .bricify-webui config remote.origin.tagOpt --no-tags
+          depth_args=()
+          if [ "$(git -C .bricify-webui rev-parse --is-shallow-repository)" = true ]; then depth_args=(--unshallow); fi
+          git -C .bricify-webui fetch --no-tags "${depth_args[@]}" origin "$COMMUNITY_WEBUI_REVISION" '+refs/heads/main:refs/remotes/origin/main'
+          python3 tools/check_clean_history.py --repo .bricify-webui --main-ref refs/remotes/origin/main --require-main-ancestor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: .bricify-webui/package-lock.json
+      - name: WebUI gates, tests and bundle
+        working-directory: .bricify-webui
+        env:
+          BRICIFY_SERVER_REVISION: ${{ github.sha }}
+        run: |
+          python3 tools/test_community_gate.py
+          npm ci --no-audit --no-fund
+          npm test
+          npm run lint
+          npm run build
+          cd dist
+          zip -qr "$RUNNER_TEMP/mail-operations-webui.zip" .
+      - name: Configure private compiler cache diagnostics
+        run: printf 'SCCACHE_ERROR_LOG=%s/mail-sccache.log\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Install compiler cache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.17.0
+      - name: Community backend tests including disk reopen
+        run: cargo test -p common -p http@1.2.4 --features store/sqlite operations -- --include-ignored
+      - name: Build isolated HTTP validation binary
+        run: cargo build -p stalwart --no-default-features --features sqlite
+      - name: Real HTTP, authorization, branding and restart verification
+        run: |
+          python3 tools/smoke_mail_operations.py --binary target/debug/stalwart --webui "$RUNNER_TEMP/mail-operations-webui.zip"
+          python3 tools/smoke_archive_attachments.py --binary target/debug/stalwart
+      - name: Independent monitoring image
+        run: |
+          docker build -f Dockerfile.health-watch --build-arg SOURCE_REVISION="$GITHUB_SHA" -t mail-health-watch:verify .
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges mail-health-watch:verify --help
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /bin/sh mail-health-watch:verify -c 'test -s /usr/share/licenses/bricify-mail-watch/AGPL-3.0-only.txt && test -s /usr/share/licenses/bricify-mail-watch/SOURCE.txt'
+      - name: Aggregate cache diagnostics without secrets
+        if: always()
+        run: python3 tools/cache_diagnostics.py

@@ -42,6 +42,5 @@ compact_str = "0.10.0"
 
 [features]
 exchange = ["dep:exchange", "common/exchange"]
-
 [lints]
 workspace = true

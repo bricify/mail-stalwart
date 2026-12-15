@@ -240,7 +240,6 @@ impl SpamFilterAnalyzeScore for Server {
         let scores = &self.core.spam.lists.scores;
         let mut acc = ScoreAccumulator::new(&ctx.result, scores);
 
-
         // User-defined rules that depend on AI tags
         if acc.decision().is_none() && !self.core.spam.rules.after_ai.is_empty() {
             let mut added = Vec::new();

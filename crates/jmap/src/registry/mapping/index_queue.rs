@@ -471,7 +471,7 @@ fn index_type(index: SearchIndex) -> Option<IndexType> {
         SearchIndex::Calendar => Some(IndexType::Calendar),
         SearchIndex::Contacts => Some(IndexType::Contacts),
         SearchIndex::File => Some(IndexType::File),
-        
+
         SearchIndex::Tracing | SearchIndex::InMemory => None,
     }
 }

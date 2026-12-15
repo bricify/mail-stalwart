@@ -148,7 +148,6 @@ const MAX_TEXT_LEN: usize = 255;
 pub trait ExternalReportIndex: ObjectImpl + Pickle {
     fn text(&self) -> impl Iterator<Item = &str>;
 
-
     fn expires_at(&self) -> u64;
 
     fn domains(&self) -> impl Iterator<Item = &str>;
@@ -170,7 +169,6 @@ pub trait ExternalReportIndex: ObjectImpl + Pickle {
                     .unwrap_or_default(),
             );
         }
-
 
         let (success_count, fail_count) = self.success_fail_count();
         index_builder.search(Property::TotalSuccessfulSessions, success_count);
@@ -302,7 +300,6 @@ impl ExternalReportIndex for ArfExternalReport {
             )
     }
 
-
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64
     }
@@ -343,7 +340,6 @@ impl ExternalReportIndex for DmarcExternalReport {
                     .chain(r.spf_results.iter().filter_map(|s| non_empty(&s.domain)))
             }))
     }
-
 
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64
@@ -405,7 +401,6 @@ impl ExternalReportIndex for TlsExternalReport {
                     }))
             }))
     }
-
 
     fn expires_at(&self) -> u64 {
         self.expires_at.timestamp() as u64

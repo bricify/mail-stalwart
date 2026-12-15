@@ -421,8 +421,6 @@ async fn can_access_samples(
             .is_some_and(|owner| owner.is_same_tenant(access_token)))
 }
 
-
-
 fn is_tenant_admin(_access_token: &AccessToken) -> bool {
     false
 }

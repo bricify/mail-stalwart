@@ -5,7 +5,13 @@
  */
 
 use crate::{LookupStores, registry::bootstrap::Bootstrap};
-#[cfg(any(feature = "postgres", feature = "mysql", feature = "sqlite", feature = "redis", feature = "keep"))]
+#[cfg(any(
+    feature = "postgres",
+    feature = "mysql",
+    feature = "sqlite",
+    feature = "redis",
+    feature = "keep"
+))]
 use registry::schema::structs::LookupStore;
 use registry::schema::structs::StoreLookup;
 use std::collections::hash_map::Entry;

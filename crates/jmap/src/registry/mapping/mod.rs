@@ -47,7 +47,6 @@ pub mod symmetric_key;
 pub mod task;
 pub mod tls;
 
-
 pub(crate) struct RegistryGetResponse<'x> {
     pub server: &'x Server,
     pub access_token: &'x AccessToken,

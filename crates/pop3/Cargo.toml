@@ -20,6 +20,5 @@ memchr = "2.8"
 itoa = "1"
 
 [features]
-
 [lints]
 workspace = true

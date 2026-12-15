@@ -63,7 +63,6 @@ impl Server {
                 .caused_by(trc::location!())?
         }
 
-
         Ok(permissions)
     }
 
@@ -96,7 +95,6 @@ impl Server {
             ),
         };
 
-        
         let permissions = self.effective_permissions(permissions, role_ids).await?;
 
         Ok(access_token.can_grant_permissions(permissions.finalize()))

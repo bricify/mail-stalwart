@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Optional independent availability monitor. No mail volumes or Docker socket.
+services:
+  mail-health-watch:
+    profiles: [monitoring]
+    build:
+      context: .
+      dockerfile: Dockerfile.health-watch
+      args:
+        SOURCE_REVISION: ${MAIL_WATCH_SOURCE_REVISION:-feature/mail-operations}
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      # Leave empty for stdout-only; set through protected deployment settings.
+      MAIL_WATCH_WEBHOOK: ${MAIL_WATCH_WEBHOOK:-}
+    volumes:
+      - mail-health-watch-state:/var/lib/mail-watch
+    command:
+      - --url
+      - ${MAIL_WATCH_URL:-https://mx.bricify.com/healthz/live}
+      - --state
+      - /var/lib/mail-watch/state.json
+      - --interval
+      - "60"
+      - --failures
+      - "3"
+      - --recoveries
+      - "2"
+      - --cooldown
+      - "900"
+volumes:
+  mail-health-watch-state:

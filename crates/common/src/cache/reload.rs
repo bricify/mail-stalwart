@@ -143,7 +143,6 @@ impl Server {
 
                             // Update tracers
 
-                            
                             tracers.update(false);
 
                             // Reload queue settings

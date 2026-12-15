@@ -445,7 +445,6 @@ async fn classify_spam(server: &Server, mut request: SpamClassify) -> Option<Spa
         SpamFilterAction::Reject | SpamFilterAction::Disabled => SpamClassifyResult::Reject,
     };
 
-
     request.tags = VecMap::with_capacity(ctx.result.tags.len());
     for tag in ctx.result.tags {
         let (score, disposition) = match server.core.spam.lists.scores.get(&tag) {

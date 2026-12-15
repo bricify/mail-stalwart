@@ -1626,8 +1626,7 @@ impl ObjectImpl for ArfExternalReport {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for ArfExternalReport {
@@ -2426,7 +2425,6 @@ impl ObjectImpl for Asn {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for Asn {
@@ -2709,7 +2707,6 @@ impl AsnResource {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for AsnResource {
@@ -2957,7 +2954,7 @@ impl Pickle for Authentication {
         }
         self.default_user_role_ids.pickle(out);
         self.default_group_role_ids.pickle(out);
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -3006,7 +3003,7 @@ impl Pickle for Authentication {
         } else {
             Default::default()
         };
-        
+
         if block.has(3) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -3346,7 +3343,6 @@ impl AzureAuth {
             AzureAuth::WorkloadIdentity(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for AzureAuth {
@@ -3495,7 +3491,6 @@ impl AzureAuthClientSecret {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for AzureAuthClientSecret {
@@ -3670,7 +3665,6 @@ impl AzureAuthSasToken {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for AzureAuthSasToken {
@@ -3736,7 +3730,6 @@ impl AzureAuthSharedKey {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for AzureAuthSharedKey {
@@ -3960,7 +3953,6 @@ impl AzureStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for AzureStore {
@@ -4132,7 +4124,6 @@ impl BackupTarget {
             BackupTarget::S3(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for BackupTarget {
@@ -4318,7 +4309,6 @@ impl ObjectImpl for BlobStore {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for BlobStore {
@@ -4493,7 +4483,6 @@ impl BlobStoreSwap {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for BlobStoreSwap {
@@ -4627,7 +4616,6 @@ impl BlobSwapStore {
             BlobSwapStore::MySql(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for BlobSwapStore {
@@ -5001,7 +4989,6 @@ impl ObjectImpl for Bootstrap {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for Bootstrap {
@@ -5422,7 +5409,7 @@ impl Pickle for Branding {
             bitmap |= 1 << 10;
         }
         let block = crate::pickle::begin_block(out, 15, 12, bitmap);
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -5443,7 +5430,7 @@ impl Pickle for Branding {
             return None;
         }
         let block = stream.open_block()?;
-        
+
         if block.has(0) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -5673,7 +5660,6 @@ impl ObjectImpl for Cache {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for Cache {
@@ -5705,7 +5691,7 @@ impl Pickle for Cache {
         self.email_addresses_negative.pickle(out);
         self.accounts.pickle(out);
         self.roles.pickle(out);
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -5856,7 +5842,7 @@ impl Pickle for Cache {
         } else {
             1048576
         };
-        
+
         if block.has(26) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -6135,7 +6121,6 @@ impl CacheSwap {
             CacheSwap::BlobStore(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for CacheSwap {
@@ -8022,7 +8007,6 @@ impl ObjectImpl for Coordinator {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for Coordinator {
@@ -9014,7 +8998,7 @@ impl Pickle for DataRetention {
         if let Some(value) = &self.hold_mta_reports_for {
             value.pickle(out);
         }
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -9112,7 +9096,7 @@ impl Pickle for DataRetention {
         } else {
             Some(Duration::from_millis(2592000000))
         };
-        
+
         if block.has(13) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -9321,7 +9305,6 @@ impl ObjectImpl for DataStore {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for DataStore {
@@ -9663,7 +9646,6 @@ impl DirectoryBootstrap {
             DirectoryBootstrap::Oidc(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for DirectoryBootstrap {
@@ -11117,8 +11099,7 @@ impl ObjectImpl for DmarcExternalReport {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DmarcExternalReport {
@@ -15431,8 +15412,7 @@ impl DnsServerAlidns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerAlidns {
@@ -15664,8 +15644,7 @@ impl DnsServerAutodns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerAutodns {
@@ -15870,8 +15849,7 @@ impl DnsServerAzureDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerAzureDns {
@@ -16103,8 +16081,7 @@ impl DnsServerBaiduCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerBaiduCloud {
@@ -16293,8 +16270,7 @@ impl DnsServerBluecatV2 {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerBluecatV2 {
@@ -16571,7 +16547,6 @@ impl DnsServerBootstrap {
             DnsServerBootstrap::PowerDns(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for DnsServerBootstrap {
@@ -17480,8 +17455,7 @@ impl DnsServerClouDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerClouDns {
@@ -17681,8 +17655,7 @@ impl DnsServerCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerCloud {
@@ -17840,8 +17813,7 @@ impl DnsServerCloudflare {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerCloudflare {
@@ -18003,8 +17975,7 @@ impl DnsServerConstellix {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerConstellix {
@@ -18182,8 +18153,7 @@ impl DnsServerCpanel {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerCpanel {
@@ -18369,8 +18339,7 @@ impl DnsServerDnsMadeEasy {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerDnsMadeEasy {
@@ -18544,8 +18513,7 @@ impl DnsServerDnsimple {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerDnsimple {
@@ -18722,8 +18690,7 @@ impl DnsServerDomeneshop {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerDomeneshop {
@@ -18897,8 +18864,7 @@ impl DnsServerEasyDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerEasyDns {
@@ -19083,8 +19049,7 @@ impl DnsServerEdgeDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerEdgeDns {
@@ -19313,8 +19278,7 @@ impl DnsServerExoscale {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerExoscale {
@@ -19488,8 +19452,7 @@ impl DnsServerGlesys {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerGlesys {
@@ -19663,8 +19626,7 @@ impl DnsServerGodaddy {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerGodaddy {
@@ -19850,8 +19812,7 @@ impl DnsServerGoogleCloudDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerGoogleCloudDns {
@@ -20091,8 +20052,7 @@ impl DnsServerHuaweiCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerHuaweiCloud {
@@ -20282,8 +20242,7 @@ impl DnsServerHurricane {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerHurricane {
@@ -20448,8 +20407,7 @@ impl DnsServerIbmCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerIbmCloud {
@@ -20645,8 +20603,7 @@ impl DnsServerInfoblox {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerInfoblox {
@@ -20898,8 +20855,7 @@ impl DnsServerInwx {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerInwx {
@@ -21090,8 +21046,7 @@ impl DnsServerJoker {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerJoker {
@@ -21265,8 +21220,7 @@ impl DnsServerLightsail {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerLightsail {
@@ -21498,8 +21452,7 @@ impl DnsServerLuaDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerLuaDns {
@@ -21673,8 +21626,7 @@ impl DnsServerMythicBeasts {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerMythicBeasts {
@@ -21848,8 +21800,7 @@ impl DnsServerNameDotCom {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerNameDotCom {
@@ -22032,8 +21983,7 @@ impl DnsServerNamecheap {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerNamecheap {
@@ -22236,8 +22186,7 @@ impl DnsServerNetcup {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerNetcup {
@@ -22420,8 +22369,7 @@ impl DnsServerNifcloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerNifcloud {
@@ -22616,8 +22564,7 @@ impl DnsServerOracleCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerOracleCloud {
@@ -22866,8 +22813,7 @@ impl DnsServerOvh {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerOvh {
@@ -23073,8 +23019,7 @@ impl DnsServerPlesk {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerPlesk {
@@ -23248,8 +23193,7 @@ impl DnsServerPorkbun {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerPorkbun {
@@ -23429,8 +23373,7 @@ impl DnsServerPowerDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerPowerDns {
@@ -23645,8 +23588,7 @@ impl DnsServerRoute53 {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerRoute53 {
@@ -23883,8 +23825,7 @@ impl DnsServerSpaceship {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerSpaceship {
@@ -24065,8 +24006,7 @@ impl DnsServerTencentCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerTencentCloud {
@@ -24277,8 +24217,7 @@ impl DnsServerTransip {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerTransip {
@@ -24466,8 +24405,7 @@ impl DnsServerTsig {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerTsig {
@@ -24691,8 +24629,7 @@ impl DnsServerUltraDns {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerUltraDns {
@@ -24888,8 +24825,7 @@ impl DnsServerVercel {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerVercel {
@@ -25087,8 +25023,7 @@ impl DnsServerVolcengine {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerVolcengine {
@@ -25328,8 +25263,7 @@ impl DnsServerWebSupport {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerWebSupport {
@@ -25503,8 +25437,7 @@ impl DnsServerYandexCloud {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for DnsServerYandexCloud {
@@ -26175,7 +26108,6 @@ impl ElasticSearchStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for ElasticSearchStore {
@@ -29165,7 +29097,6 @@ impl FoundationDbStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for FoundationDbStore {
@@ -29375,7 +29306,6 @@ impl FoundationDbTls {
             FoundationDbTls::Manual(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for FoundationDbTls {
@@ -29479,7 +29409,6 @@ impl FoundationDbTlsManual {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for FoundationDbTlsManual {
@@ -30240,7 +30169,6 @@ impl HttpAuth {
             HttpAuth::Bearer(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for HttpAuth {
@@ -30348,7 +30276,6 @@ impl HttpAuthBasic {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for HttpAuthBasic {
@@ -30428,7 +30355,6 @@ impl HttpAuthBearer {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for HttpAuthBearer {
@@ -31268,7 +31194,6 @@ impl HurricaneCredential {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for HurricaneCredential {
@@ -31675,7 +31600,6 @@ impl ObjectImpl for InMemoryStore {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for InMemoryStore {
@@ -31831,7 +31755,6 @@ impl InMemorySwap {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for InMemorySwap {
@@ -31974,7 +31897,6 @@ impl InMemorySwapStore {
             InMemorySwapStore::Keep(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for InMemorySwapStore {
@@ -32412,7 +32334,6 @@ impl ObjectImpl for Jmap {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for Jmap {
@@ -32929,7 +32850,6 @@ impl JokerAuth {
             JokerAuth::UsernamePassword(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for JokerAuth {
@@ -33023,7 +32943,6 @@ impl JokerAuthApiKey {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for JokerAuthApiKey {
@@ -33093,7 +33012,6 @@ impl JokerAuthUsernamePassword {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for JokerAuthUsernamePassword {
@@ -33334,7 +33252,6 @@ impl KeepStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for KeepStore {
@@ -34106,8 +34023,7 @@ impl LdapDirectory {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for LdapDirectory {
@@ -34131,7 +34047,7 @@ impl Pickle for LdapDirectory {
         let block = crate::pickle::begin_block(out, 27, 6, bitmap);
         self.description.pickle(out);
         self.url.pickle(out);
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -34175,7 +34091,7 @@ impl Pickle for LdapDirectory {
         } else {
             "ldap://localhost:389".to_string()
         };
-        
+
         if block.has(2) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -34716,7 +34632,6 @@ impl LookupStore {
             LookupStore::Keep(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for LookupStore {
@@ -36990,7 +36905,6 @@ impl MeilisearchStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MeilisearchStore {
@@ -37672,7 +37586,6 @@ impl ObjectImpl for Metrics {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for Metrics {
@@ -37835,7 +37748,6 @@ impl MetricsOtel {
             MetricsOtel::Grpc(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for MetricsOtel {
@@ -37950,7 +37862,6 @@ impl MetricsOtelGrpc {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MetricsOtelGrpc {
@@ -38096,7 +38007,6 @@ impl MetricsOtelHttp {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MetricsOtelHttp {
@@ -38223,7 +38133,6 @@ impl MetricsPrometheus {
             MetricsPrometheus::Enabled(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for MetricsPrometheus {
@@ -38319,7 +38228,6 @@ impl MetricsPrometheusProperties {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MetricsPrometheusProperties {
@@ -39823,7 +39731,6 @@ impl ObjectImpl for MtaHook {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl MtaHook {
@@ -41215,7 +41122,6 @@ impl MtaRelayAuth {
             MtaRelayAuth::OAuthClient(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for MtaRelayAuth {
@@ -41342,7 +41248,6 @@ impl MtaRelayAuthBasic {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MtaRelayAuthBasic {
@@ -41442,7 +41347,6 @@ impl MtaRelayAuthClient {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MtaRelayAuthClient {
@@ -41598,7 +41502,6 @@ impl MtaRelayAuthToken {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MtaRelayAuthToken {
@@ -44356,7 +44259,6 @@ impl MySqlStore {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for MySqlStore {
@@ -44396,7 +44298,7 @@ impl Pickle for MySqlStore {
         if let Some(value) = &self.pool_min_connections {
             value.pickle(out);
         }
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -44452,7 +44354,7 @@ impl Pickle for MySqlStore {
         } else {
             Some(5u64)
         };
-        
+
         if block.has(6) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -44644,7 +44546,6 @@ impl NatsCoordinator {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for NatsCoordinator {
@@ -45889,8 +45790,7 @@ impl OidcDirectory {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for OidcDirectory {
@@ -46239,7 +46139,6 @@ impl ObjectImpl for OidcProvider {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for OidcProvider {
@@ -47170,7 +47069,6 @@ impl PostgreSqlStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for PostgreSqlStore {
@@ -47205,7 +47103,7 @@ impl Pickle for PostgreSqlStore {
             value.pickle(out);
         }
         self.pool_recycling_method.pickle(out);
-        
+
         {
             let block = crate::pickle::begin_block(out, 0, 0, 0);
             crate::pickle::end_block(out, block);
@@ -47254,7 +47152,7 @@ impl Pickle for PostgreSqlStore {
         } else {
             PostgreSqlRecyclingMethod::Fast
         };
-        
+
         if block.has(5) {
             let block = stream.open_block()?;
             stream.close_block(block);
@@ -47948,7 +47846,6 @@ impl PublicStringOptional {
             PublicStringOptional::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for PublicStringOptional {
@@ -48145,7 +48042,6 @@ impl PublicText {
             PublicText::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for PublicText {
@@ -48256,7 +48152,6 @@ impl PublicTextOptional {
             PublicTextOptional::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for PublicTextOptional {
@@ -49079,7 +48974,6 @@ impl RedisClusterStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for RedisClusterStore {
@@ -49406,7 +49300,6 @@ impl RedisSentinelStore {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for RedisSentinelStore {
@@ -50894,7 +50787,6 @@ impl S3Store {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for S3Store {
@@ -52288,7 +52180,6 @@ impl ObjectImpl for SearchStore {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for SearchStore {
@@ -52627,7 +52518,6 @@ impl SecretKey {
             SecretKey::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for SecretKey {
@@ -52877,7 +52767,6 @@ impl SecretKeyOptional {
             SecretKeyOptional::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for SecretKeyOptional {
@@ -53078,7 +52967,6 @@ impl SecretText {
             SecretText::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for SecretText {
@@ -53189,7 +53077,6 @@ impl SecretTextOptional {
             SecretTextOptional::File(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for SecretTextOptional {
@@ -60541,7 +60428,6 @@ impl SqlAuthStore {
             SqlAuthStore::Sqlite(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for SqlAuthStore {
@@ -60704,8 +60590,7 @@ impl SqlDirectory {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for SqlDirectory {
@@ -61381,7 +61266,6 @@ impl ObjectImpl for SymmetricKey {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for SymmetricKey {
@@ -65263,7 +65147,6 @@ impl TlsClientAuth {
             TlsClientAuth::Required(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for TlsClientAuth {
@@ -65354,7 +65237,6 @@ impl TlsClientAuthRequired {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for TlsClientAuthRequired {
@@ -65438,7 +65320,6 @@ impl TlsClientSettings {
             TlsClientSettings::Custom(inner) => inner.validate(errors),
         }
     }
-
 }
 
 impl Default for TlsClientSettings {
@@ -65535,7 +65416,6 @@ impl TlsClientSettingsCustom {
         value.validate(errors);
         errors.len() == neb
     }
-
 }
 
 impl Pickle for TlsClientSettingsCustom {
@@ -65682,8 +65562,7 @@ impl ObjectImpl for TlsExternalReport {
     }
 
     #[allow(unused_variables)]
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-    }
+    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {}
 }
 
 impl Pickle for TlsExternalReport {
@@ -66875,7 +66754,6 @@ impl ObjectImpl for Tracer {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Default for Tracer {
@@ -67293,7 +67171,6 @@ impl TracerOtelGrpc {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for TracerOtelGrpc {
@@ -67510,7 +67387,6 @@ impl TracerOtelHttp {
         }
         errors.len() == neb
     }
-
 }
 
 impl Pickle for TracerOtelHttp {
@@ -68394,7 +68270,6 @@ impl ObjectImpl for WebHook {
     }
 
     fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-
 }
 
 impl Pickle for WebHook {

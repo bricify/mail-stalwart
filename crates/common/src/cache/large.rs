@@ -409,7 +409,6 @@ impl Caches {
             + self.directory_recipients.weight()
             + self.resources_large.resident_bytes();
 
-
         total
     }
 

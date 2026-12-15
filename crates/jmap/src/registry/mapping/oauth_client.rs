@@ -15,7 +15,6 @@ use registry::schema::{enums::Permission, prelude::Property, structs::OAuthClien
 use trc::AddContext;
 
 pub fn is_superuser(access_token: &AccessToken) -> bool {
-    
     let is_tenant_member = false;
     !is_tenant_member && access_token.has_permission(Permission::Impersonate)
 }

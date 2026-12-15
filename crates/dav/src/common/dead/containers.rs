@@ -151,11 +151,10 @@ impl ContainerWrites {
         batch
             .with_account_id(self.account_id)
             .with_collection(self.collection);
-        
+
         entry.release(batch);
         Ok(())
     }
-
 
     #[allow(unused_variables)]
     async fn build(

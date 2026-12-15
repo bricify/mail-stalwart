@@ -35,7 +35,6 @@ impl RetiredSlot {
     }
 }
 
-
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum LegacyRelayAuth {
     Absent,
@@ -80,7 +79,6 @@ impl LegacyRelayAuth {
         })
     }
 }
-
 
 fn skip_string(stream: &mut PickledStream<'_>) -> Option<()> {
     let len = usize::try_from(stream.read_varint()?).ok()?;

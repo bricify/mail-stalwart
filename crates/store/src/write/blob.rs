@@ -353,8 +353,6 @@ impl Store {
 }
 
 impl BlobLinkValue {
-
-    
     fn is_archived_item(_value: &[u8]) -> bool {
         false
     }

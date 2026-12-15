@@ -96,7 +96,6 @@ impl<C, N> ObjectIndexBuilder<C, N> {
         self
     }
 
-
     pub fn with_revoke_cleanup(mut self, revoke_cleanup: RevokeCleanup) -> Self {
         self.revoke_cleanup = revoke_cleanup;
         self
@@ -109,7 +108,6 @@ impl<C: CurrentObject, N: SerializableObject> IntoOperations for ObjectIndexBuil
             (None, Some(changes)) => {
                 // Insertion
                 for item in changes.index_values() {
-                    
                     build_index(batch, item, self.changed_by, true, self.pending_id);
                 }
                 changes.serialize_into(batch, self.pending_id)?;
@@ -125,7 +123,6 @@ impl<C: CurrentObject, N: SerializableObject> IntoOperations for ObjectIndexBuil
                                 IndexValue::ParentProperty { .. } | IndexValue::Claim(_)
                             ))
                     {
-                        
                         merge_index(
                             batch,
                             current,
@@ -155,7 +152,6 @@ impl<C: CurrentObject, N: SerializableObject> IntoOperations for ObjectIndexBuil
                 // Deletion
                 current.assert(batch);
                 for item in current.index_values() {
-                    
                     build_index(batch, item, self.changed_by, false, None);
                 }
                 current.clear(batch);

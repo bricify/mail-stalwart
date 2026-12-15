@@ -132,7 +132,6 @@ impl EmailCopy for Server {
             return Ok(Err(CopyMessageError::AlreadyExists(existing)));
         }
 
-
         // Assign id
         let mut email = IngestedEmail {
             size: size as usize,

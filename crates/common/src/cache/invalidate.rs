@@ -98,7 +98,7 @@ impl CacheInvalidationBuilder {
                 let quota_changed = current.quotas != new.quotas;
                 let permissions_changed = current.permissions != new.permissions;
                 let roles_changed = current.roles != new.roles;
-                
+
                 let tenant_changed = false;
                 let details_changed =
                     current.locale != new.locale || current.description != new.description;
@@ -148,7 +148,7 @@ impl CacheInvalidationBuilder {
                 let quota_changed = current.quotas != new.quotas;
                 let permissions_changed = current.permissions != new.permissions;
                 let roles_changed = current.roles != new.roles;
-                
+
                 let tenant_changed = false;
                 let details_changed =
                     current.locale != new.locale || current.description != new.description;
@@ -182,7 +182,7 @@ impl CacheInvalidationBuilder {
             {
                 let was_renamed =
                     (current.name != new.name) || (current.domain_id != new.domain_id);
-                
+
                 let tenant_changed = false;
                 let aliases_changed = current.aliases != new.aliases;
 
@@ -214,7 +214,6 @@ impl CacheInvalidationBuilder {
             }
 
             (ObjectInner::Domain(current), ObjectInner::Domain(new)) => {
-                
                 let enterprise_changed = false;
 
                 if (current.name != new.name)
@@ -450,7 +449,6 @@ impl Server {
             }
         }
 
-
         let mut changes = changes.changes;
         if changes.is_empty() {
             return Ok(());
@@ -503,7 +501,6 @@ impl Server {
             .await;
         Ok(())
     }
-
 
     pub fn invalidate_all_local_caches(&self) {
         self.invalidate_all_local_negative_caches();
@@ -693,7 +690,6 @@ impl Server {
         if all_brands {
             self.inner.data.brands.lock().clear();
         } else {
-            
             if !domain_brands.is_empty() {
                 self.inner.data.brands.lock().retain(
                     |key, _| !matches!(key, BrandKey::Domain(id) if domain_brands.contains(*id)),

@@ -50,7 +50,6 @@ pub mod sql_fault;
 #[cfg(feature = "sqlite")]
 pub mod sqlite;
 
-
 pub const MAX_TOKEN_LENGTH: usize = (u8::MAX >> 1) as usize;
 pub const MAX_TOKEN_MASK: usize = MAX_TOKEN_LENGTH - 1;
 

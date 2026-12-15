@@ -116,8 +116,6 @@ impl DefaultFreeBusy {
             return Ok(DefaultFreeBusy::Denied);
         }
 
-
-        
         let granted = true;
 
         Ok(Self::of(granted))

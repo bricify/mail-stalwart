@@ -722,13 +722,11 @@ impl Server {
         &self,
         domain_name: &str,
     ) -> trc::Result<Option<&Arc<Directory>>> {
-
         Ok(self.get_default_directory())
     }
 
     #[allow(unused_variables)]
     pub async fn get_directory_for_host(&self, host: &str) -> trc::Result<Option<&Arc<Directory>>> {
-
         Ok(self.get_default_directory())
     }
 
@@ -756,13 +754,11 @@ impl Server {
 
     #[allow(unused_variables)]
     fn get_directory_for_issuer(&self, issuer: &str) -> Option<&Arc<Directory>> {
-
         None
     }
 
     #[allow(unused_variables)]
     pub fn get_directory_for_cached_domain(&self, domain: &DomainCache) -> Option<&Arc<Directory>> {
-
         self.get_default_directory()
     }
 }

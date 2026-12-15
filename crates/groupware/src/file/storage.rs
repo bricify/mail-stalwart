@@ -180,7 +180,6 @@ impl DestroyArchive<Archive<&ArchivedFileNode>> {
             )
             .await?;
 
-
         // Prepare write batch
         batch
             .with_account_id(account_id)
@@ -266,7 +265,6 @@ impl DestroyArchive<Vec<u32>> {
                         node.inner.metadata_kinds(),
                     )
                     .await?;
-
 
                 // Delete record
                 batch

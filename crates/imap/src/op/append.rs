@@ -335,7 +335,6 @@ fn appended(
 }
 
 fn append_error(err: trc::Error) -> trc::Error {
-    
     let is_tenant_quota = false;
     if err.matches(trc::EventType::Limit(trc::LimitEvent::Quota)) {
         err.details("Quota exceeded.").code(ResponseCode::OverQuota)

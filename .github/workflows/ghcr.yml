@@ -1,0 +1,262 @@
+name: Build GHCR image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      webui_ref:
+        description: Bricify WebUI commit to bundle
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      COMMUNITY_WEBUI_REVISION: b84a04a4045f51dca80309b81f90202c50724684
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          fetch-tags: false
+
+      - name: Fetch only selected commit and complete main lineage
+        env:
+          COMMUNITY_CANDIDATE: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$COMMUNITY_CANDIDATE"
+          git config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+          git config remote.origin.tagOpt --no-tags
+          depth_args=()
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then depth_args=(--unshallow); fi
+          git fetch --no-tags "${depth_args[@]}" origin "$COMMUNITY_CANDIDATE" '+refs/heads/main:refs/remotes/origin/main'
+      - name: Audit complete community server history
+        run: |
+          python3 tools/test_clean_history.py
+          python3 tools/check_clean_history.py --main-ref refs/remotes/origin/main --require-main-ancestor
+
+      - name: Audit community server source
+        run: |
+          python3 tools/test_community_gate.py
+          python3 tools/test_community_auth_format.py
+          python3 tools/test_community_role_format.py
+          python3 tools/check_community.py
+
+      - name: Require an exact WebUI commit
+        run: |
+          [[ "$COMMUNITY_WEBUI_REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'A reviewed clean WebUI commit must be pinned'; exit 1; }
+
+      - name: Checkout Bricify WebUI
+        uses: actions/checkout@v4
+        with:
+          repository: bricify/mail-stalwart-webui
+          ref: ${{ env.COMMUNITY_WEBUI_REVISION }}
+          path: .bricify-webui
+          fetch-depth: 1
+          fetch-tags: false
+
+      - name: Audit complete pinned WebUI lineage and source
+        run: |
+          test "$(git -C .bricify-webui rev-parse HEAD)" = "$COMMUNITY_WEBUI_REVISION"
+          git -C .bricify-webui config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+          git -C .bricify-webui config remote.origin.tagOpt --no-tags
+          depth_args=()
+          if [ "$(git -C .bricify-webui rev-parse --is-shallow-repository)" = true ]; then depth_args=(--unshallow); fi
+          git -C .bricify-webui fetch --no-tags "${depth_args[@]}" origin "$COMMUNITY_WEBUI_REVISION" '+refs/heads/main:refs/remotes/origin/main'
+          python3 tools/check_clean_history.py --repo .bricify-webui --main-ref refs/remotes/origin/main --require-main-ancestor
+          python3 .bricify-webui/tools/check_community.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: .bricify-webui/package-lock.json
+
+      - name: Verify and package WebUI
+        working-directory: .bricify-webui
+        env:
+          BRICIFY_SERVER_REVISION: ${{ github.sha }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run lint
+          npm run build
+          mkdir -p "$GITHUB_WORKSPACE/.bricify-webui-dist"
+          cd dist
+          zip -qr "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip" .
+          unzip -tq "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip"
+          unzip -Z1 "$GITHUB_WORKSPACE/.bricify-webui-dist/webui.zip" > "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq LICENSE.txt "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq THIRD_PARTY_LICENSES.txt "$RUNNER_TEMP/webui-files.txt"
+          grep -Fxq SOURCE.txt "$RUNNER_TEMP/webui-files.txt"
+
+      - name: Upload WebUI bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bricify-webui
+          path: .bricify-webui-dist/webui.zip
+          retention-days: 7
+
+      - name: Prepare build space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo fallocate -l 8G /swapfile-stalwart
+          sudo chmod 600 /swapfile-stalwart
+          sudo mkswap /swapfile-stalwart
+          sudo swapon /swapfile-stalwart
+          df -h /
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image tags
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          image="ghcr.io/${REPOSITORY,,}"
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          echo "revision=$image:sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          echo "checker=$image:store-check-sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Dockerfile.build uses the same cache mounts and sccache backend as upstream CI.
+      - name: Cache apt
+        id: apt-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            var-cache-apt
+            var-lib-apt
+          key: apt-amd64-${{ hashFiles('Dockerfile.build') }}
+          restore-keys: apt-amd64-
+
+      - name: Cache Cargo downloads
+        id: cargo-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            usr-local-cargo-registry
+            usr-local-cargo-git
+          key: cargo-amd64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-amd64-
+
+      - name: Restore Docker cache mounts
+        uses: reproducible-containers/buildkit-cache-dance@2925f5cfd92896e0f5a155899ff2ed2922b575c6 # v3.4.0
+        with:
+          cache-map: |
+            {
+              "var-cache-apt": "/var/cache/apt",
+              "var-lib-apt": "/var/lib/apt",
+              "usr-local-cargo-registry": "/usr/local/cargo/registry",
+              "usr-local-cargo-git": "/usr/local/cargo/git"
+            }
+          skip-extraction: ${{ steps.apt-cache.outputs.cache-hit == 'true' && steps.cargo-cache.outputs.cache-hit == 'true' }}
+
+      - name: Expose runtime for sccache
+        uses: crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3
+
+      - name: Prepare distribution license notices
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          python3 tools/prepare_distribution_licenses.py --revision "$REVISION" --output .bricify-licenses
+
+      - name: Build from source
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.build
+          target: gnu
+          build-args: TARGET=x86_64-unknown-linux-gnu
+          secret-envs: |
+            ACTIONS_RESULTS_URL=ACTIONS_RESULTS_URL
+            ACTIONS_RUNTIME_TOKEN=ACTIONS_RUNTIME_TOKEN
+          build-contexts: |
+            webui=./.bricify-webui-dist
+            licenses=./.bricify-licenses
+          platforms: linux/amd64
+          load: true
+          tags: |
+            ${{ steps.image.outputs.revision }}
+            ${{ steps.image.outputs.name }}:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu
+          cache-to: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu,mode=max,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true,image-manifest=false
+
+      - name: Smoke test
+        env:
+          IMAGE: ${{ steps.image.outputs.revision }}
+        run: |
+          docker run --rm "$IMAGE" --version
+          docker run --rm "$IMAGE" --help
+          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip && test -s /usr/share/licenses/stalwart/AGPL-3.0-only.txt && test -s /usr/share/licenses/stalwart/SOURCE.txt && test -d /usr/share/licenses/stalwart/dependencies && test -s /usr/share/licenses/stalwart/THIRD_PARTY_NOTICES.txt'
+          docker run --rm --entrypoint /bin/cat "$IMAGE" /usr/share/licenses/stalwart/workspace/crates/fdb/NOTICE | cmp - crates/fdb/NOTICE
+          test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = stalwart
+
+      - name: Build read-only community store checker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.build
+          target: community-check
+          build-args: TARGET=x86_64-unknown-linux-gnu
+          secret-envs: |
+            ACTIONS_RESULTS_URL=ACTIONS_RESULTS_URL
+            ACTIONS_RUNTIME_TOKEN=ACTIONS_RUNTIME_TOKEN
+          build-contexts: |
+            webui=./.bricify-webui-dist
+            licenses=./.bricify-licenses
+            checksrc=./tools/store-check
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.image.outputs.checker }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu
+          cache-to: type=registry,ref=${{ steps.image.outputs.name }}-buildcache:x86_64-unknown-linux-gnu,mode=max,compression=zstd,compression-level=9,force-compression=true,oci-mediatypes=true,image-manifest=false
+
+      - name: Verify read-only checker
+        env:
+          CHECKER: ${{ steps.image.outputs.checker }}
+        run: docker run --rm "$CHECKER" --self-test
+
+      - name: Publish verified image
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          REVISION: ${{ steps.image.outputs.revision }}
+          CHECKER: ${{ steps.image.outputs.checker }}
+        run: |
+          docker push "$REVISION"
+          docker push "$IMAGE:main"
+          docker push "$CHECKER"
+          {
+            echo '### Published image'
+            echo "\`$REVISION\`"
+            echo "\`$IMAGE:main\`"
+          } >> "$GITHUB_STEP_SUMMARY"

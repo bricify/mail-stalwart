@@ -90,4 +90,3 @@ async fn templates(migration: &mut ConfigMigration<'_>) -> trc::Result<()> {
     }
     Ok(())
 }
-

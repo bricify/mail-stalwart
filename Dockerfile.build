@@ -102,11 +102,39 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
-    cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats  exchange"
-# Copy the source code
-COPY . .
+    cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats exchange"
+# Select the current GitHub cache API explicitly inside BuildKit containers.
 ENV RUSTC_WRAPPER="sccache" \
-    SCCACHE_GHA_ENABLED=true
+    SCCACHE_GHA_ENABLED=true \
+    SCCACHE_IDLE_TIMEOUT=0 \
+    ACTIONS_CACHE_SERVICE_V2=true
+
+# Prove that compiler artifacts survive a daemon restart in the shared cache.
+# Fail before compiling Stalwart if the shared compiler cache cannot write and read.
+RUN \
+    --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
+    source /env-cargo && \
+    export SCCACHE_IDLE_TIMEOUT=0 SCCACHE_LOG=sccache::server=debug SCCACHE_ERROR_LOG=/tmp/community-sccache-errors.log && \
+    trap 'rm -f /tmp/community-sccache-errors.log' EXIT && \
+    mkdir -p /tmp/community-cache-probe/src && \
+    printf '[package]\nname = "bricify-cache-probe"\nversion = "0.0.0"\nedition = "2024"\n[profile.release]\nlto = true\ncodegen-units = 1\nincremental = false\nstrip = "symbols"\n' > /tmp/community-cache-probe/Cargo.toml && \
+    printf '// SPDX-License-Identifier: AGPL-3.0-only\npub fn cache_probe() -> u8 { 1 }\n' > /tmp/community-cache-probe/src/lib.rs && \
+    sccache --start-server && \
+    cargo zigbuild --manifest-path /tmp/community-cache-probe/Cargo.toml --release --target ${BUILD_TARGET} && \
+    sccache --stop-server && \
+    rm -rf /tmp/community-cache-probe/target && \
+    sccache --start-server && \
+    cargo zigbuild --manifest-path /tmp/community-cache-probe/Cargo.toml --release --target ${BUILD_TARGET} && \
+    sccache --show-stats > /tmp/community-cache-stats.txt && \
+    cat /tmp/community-cache-stats.txt && \
+    (grep -Eq '^Cache hits[[:space:]]+[1-9]' /tmp/community-cache-stats.txt || \
+        { grep -Ei 'error|failed|warn' /tmp/community-sccache-errors.log | \
+          sed -E 's/eyJ[A-Za-z0-9_.-]+/[redacted]/g; s#https?://[^[:space:]]+#[url]#g'; exit 1; }) && \
+    sccache --stop-server
+
+# Copy the source code only after the small compiler cache check succeeds.
+COPY . .
 # Build generic version
 RUN \
     --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
@@ -114,8 +142,21 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
-    cargo zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats  exchange" && \
+    cargo zigbuild --release --target ${BUILD_TARGET} -p stalwart --no-default-features --features "sqlite postgres mysql rocks foundationdb s3 redis keep azure nats exchange" && \
+    sccache --show-stats && \
+    sccache --stop-server && \
     mv /app/target/${TARGET}/release/stalwart /app/artifact/stalwart
+
+# Include notices from downloaded Rust dependencies without invalidating compilation.
+RUN \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    RUSTC_WRAPPER= cargo fetch --locked --target ${TARGET} && \
+    mkdir -p /app/artifact/licenses && \
+    find /usr/local/cargo/registry/src /usr/local/cargo/git/checkouts -type f \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) \
+        -exec cp --parents -t /app/artifact/licenses {} + && \
+    ! grep -R -l 'Stalwart Enterprise License' /app/artifact/licenses
 
 # *****************
 # Binary stage
@@ -137,6 +178,11 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     chown stalwart:stalwart /etc/stalwart /var/lib/stalwart
 COPY --from=builder --chmod=0755 /app/artifact/stalwart /usr/local/bin/stalwart
 RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
+COPY --from=webui /webui.zip /opt/stalwart/webui.zip
+COPY --from=licenses / /usr/share/licenses/stalwart/
+COPY --from=builder /app/artifact/licenses/ /usr/share/licenses/stalwart/dependencies/
+ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
+ENV STALWART_OPERATIONS_DISK_PATH=/var/lib/stalwart
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]
@@ -146,6 +192,25 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsSk "$STALWART_HEALTHCHECK_URL" || curl -fsS http://127.0.0.1:8080/healthz/live || exit 1
 ENTRYPOINT ["/usr/local/bin/stalwart"]
 CMD ["--config", "/etc/stalwart/config.json"]
+
+# Read-only migration diagnostics use the same audited community registry crate.
+# The extra example enters through a separate context, preserving server layers.
+FROM builder AS community-check-builder
+COPY --from=checksrc /main.rs /app/crates/registry/examples/community_store_check.rs
+RUN --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=ACTIONS_RUNTIME_TOKEN,env=ACTIONS_RUNTIME_TOKEN \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    source /env-cargo && \
+    cargo zigbuild --release --target ${BUILD_TARGET} -p registry --example community_store_check && \
+    sccache --stop-server && \
+    cp /app/target/${TARGET}/release/examples/community_store_check /app/artifact/community_store_check
+
+FROM gnu AS community-check
+COPY --from=community-check-builder --chmod=0755 /app/artifact/community_store_check /usr/local/bin/community-store-check
+HEALTHCHECK NONE
+ENTRYPOINT ["/usr/local/bin/community-store-check"]
+CMD ["--help"]
 
 # *****************
 # Runtime image for musl targets
@@ -159,6 +224,11 @@ RUN apk add --update --no-cache ca-certificates curl tzdata libcap && \
     chown stalwart:stalwart /etc/stalwart /var/lib/stalwart
 COPY --from=builder --chmod=0755 /app/artifact/stalwart /usr/local/bin/stalwart
 RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/stalwart
+COPY --from=webui /webui.zip /opt/stalwart/webui.zip
+COPY --from=licenses / /usr/share/licenses/stalwart/
+COPY --from=builder /app/artifact/licenses/ /usr/share/licenses/stalwart/dependencies/
+ENV STALWART_WEBUI_RESOURCE_URL=file:///opt/stalwart/webui.zip
+ENV STALWART_OPERATIONS_DISK_PATH=/var/lib/stalwart
 USER stalwart
 WORKDIR /var/lib/stalwart
 VOLUME ["/etc/stalwart", "/var/lib/stalwart"]

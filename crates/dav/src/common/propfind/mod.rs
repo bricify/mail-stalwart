@@ -646,7 +646,6 @@ impl PropFindRequestHandler for Server {
         let mut available =
             (account.quota_disk > 0).then(|| account.quota_disk.saturating_sub(used));
 
-
         Ok(PropFindAccountQuota { used, available })
     }
 }

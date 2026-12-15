@@ -184,7 +184,7 @@ impl Server {
             );
             batch.with_account_id(viewer_id);
             decrement_containers(&mut batch, MetadataClass::Owner { owner: owner_id }, count);
-            
+
             if account.is_some() {
                 add_quota(&mut batch, -total);
             }

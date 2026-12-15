@@ -387,7 +387,6 @@ impl AnalyzeReport for Server {
     }
 }
 
-
 fn read_zip(data: &[u8], max_size: usize) -> io::Result<Vec<u8>> {
     check_zip_directory(data)?;
     let mut archive = ZipArchive::with_config(

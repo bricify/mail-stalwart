@@ -15,7 +15,6 @@ use store::{
 use trc::AddContext;
 use types::collection::Collection;
 
-
 pub trait SieveScriptDelete: Sync + Send {
     fn sieve_script_delete(
         &self,
@@ -24,7 +23,6 @@ pub trait SieveScriptDelete: Sync + Send {
         access_token: &AccessToken,
         batch: &mut BatchBuilder,
     ) -> impl Future<Output = trc::Result<bool>> + Send;
-
 }
 
 impl SieveScriptDelete for Server {
@@ -78,5 +76,4 @@ impl SieveScriptDelete for Server {
             Ok(false)
         }
     }
-
 }

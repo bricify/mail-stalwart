@@ -974,7 +974,6 @@ impl Store {
     pub fn is_ephemeral(&self) -> bool {
         matches!(self, Self::Ephemeral(_))
     }
-
 }
 
 impl std::fmt::Debug for Store {

@@ -152,7 +152,6 @@ impl Server {
                     flags |= DOMAIN_FLAG_DNS_MANAGED;
                 }
 
-
                 let sub_addressing_custom = match domain.sub_addressing {
                     SubAddressing::Enabled => {
                         flags |= DOMAIN_FLAG_SUB_ADDRESSING;
@@ -645,7 +644,6 @@ impl Server {
         }
     }
 
-
     pub async fn try_list(&self, id: u32) -> trc::Result<Option<Arc<MailingListCache>>> {
         let cache = &self.inner.cache.lists;
         match cache.get_value_or_guard_async(&id).await {
@@ -754,7 +752,6 @@ impl AccountInfo {
         self.account.description.as_deref()
     }
 
-
     #[inline(always)]
     pub fn changed_by(&self) -> ChangedBy {
         ChangedBy {
@@ -802,7 +799,6 @@ impl AccountCache {
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
-
 
     #[inline(always)]
     pub fn is_user_account(&self) -> bool {

@@ -63,7 +63,6 @@ pub(crate) async fn queued_message_set(
     // Fail all create operations
     set.fail_all_create("Queued messages cannot be created");
 
-
     // Process update operations
     let mut refresh_queues = QueueNames::default();
     'outer: for (id, value) in set.update.drain(..) {
@@ -248,7 +247,6 @@ pub(crate) async fn queued_message_set(
             continue;
         };
 
-
         let prev_events = message.message.next_events();
         match message
             .remove_registry(set.server, prev_events, version)
@@ -280,7 +278,6 @@ pub(crate) async fn queued_message_get(
             .collect()
     };
 
-
     for id in ids {
         let Some(message_archive) = get.server.read_message_archive(id.id()).await? else {
             if client_ids {
@@ -305,7 +302,6 @@ pub(crate) async fn queued_message_query(
     let mut filter_from = None;
     let mut filter_to = None;
 
-    
     let tenant_id: Option<u32> = None;
 
     req.request
@@ -593,7 +589,6 @@ fn queue_event_key(queue_name: QueueName, due: u64, queue_id: u64) -> ValueKey<V
         },
     )))
 }
-
 
 fn map_message(message_in: &ArchivedMessage, queue_id: u64) -> QueuedMessage {
     let mut message_out = QueuedMessage {

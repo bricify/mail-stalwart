@@ -214,8 +214,6 @@ impl BootManager {
 
                 // Enable telemetry
 
-
-                
                 telemetry.enable(false);
 
                 if bootstrap.registry.is_bootstrap_mode() {

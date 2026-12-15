@@ -1,0 +1,819 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 2d8df47..692726e 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -179,12 +179,6 @@ version = "2.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3d62b7694a562cdf5a74227903507c56ab2cc8bdd1f781ed5cb4cf9c9f810bfc"
+ 
+-[[package]]
+-name = "arrayref"
+-version = "0.3.9"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb"
+-
+ [[package]]
+ name = "arrayvec"
+ version = "0.7.9"
+@@ -944,7 +938,6 @@ dependencies = [
+  "hickory-proto",
+  "hyper",
+  "idna",
+- "image",
+  "imagesize",
+  "infer",
+  "itoa",
+@@ -976,7 +969,6 @@ dependencies = [
+  "regex-automata",
+  "registry",
+  "reqwest",
+- "resvg",
+  "rkyv",
+  "rsa 0.10.0",
+  "rustls",
+@@ -1506,12 +1498,6 @@ version = "2.11.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
+ 
+-[[package]]
+-name = "data-url"
+-version = "0.3.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
+-
+ [[package]]
+ name = "dav"
+ version = "1.2.4"
+@@ -1958,15 +1944,6 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
+-[[package]]
+-name = "euclid"
+-version = "0.22.14"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
+-dependencies = [
+- "num-traits",
+-]
+-
+ [[package]]
+ name = "evalexpr"
+ version = "14.0.0"
+@@ -2241,12 +2218,6 @@ dependencies = [
+  "zlib-rs",
+ ]
+ 
+-[[package]]
+-name = "float-cmp"
+-version = "0.9.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
+-
+ [[package]]
+ name = "flume"
+ version = "0.11.1"
+@@ -2883,7 +2854,6 @@ dependencies = [
+  "percent-encoding",
+  "registry",
+  "rkyv",
+- "scim",
+  "serde",
+  "serde_json",
+  "services",
+@@ -3151,21 +3121,6 @@ version = "2.4.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "5595ab78370d48abd24a062f3db115d5108dd0b65634352036cae532aebb0df8"
+ 
+-[[package]]
+-name = "icu_locale"
+-version = "2.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "fe8fa57bcddc15cb921582ee5259c5b77da39f946f188ca5213fad24d9241236"
+-dependencies = [
+- "icu_collections",
+- "icu_locale_core",
+- "icu_locale_data",
+- "icu_locale_fallback",
+- "icu_provider",
+- "tinystr",
+- "zerovec",
+-]
+-
+ [[package]]
+ name = "icu_locale_core"
+ version = "2.4.0"
+@@ -3180,12 +3135,6 @@ dependencies = [
+  "zerovec",
+ ]
+ 
+-[[package]]
+-name = "icu_locale_data"
+-version = "2.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a64014dac577a11d8d2cee48517c73c1984bd72ab11031e934269bd3cefb2ad9"
+-
+ [[package]]
+ name = "icu_locale_fallback"
+ version = "2.4.0"
+@@ -3980,18 +3929,6 @@ version = "0.2.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
+ 
+-[[package]]
+-name = "kurbo"
+-version = "0.13.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2"
+-dependencies = [
+- "arrayvec",
+- "euclid",
+- "polycool",
+- "smallvec",
+-]
+-
+ [[package]]
+ name = "lazy_static"
+ version = "1.5.1"
+@@ -5204,12 +5141,6 @@ dependencies = [
+  "siphasher",
+ ]
+ 
+-[[package]]
+-name = "pico-args"
+-version = "0.5.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
+-
+ [[package]]
+ name = "pin-project"
+ version = "1.2.0"
+@@ -5328,15 +5259,6 @@ dependencies = [
+  "miniz_oxide 0.8.9",
+ ]
+ 
+-[[package]]
+-name = "polycool"
+-version = "0.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6"
+-dependencies = [
+- "arrayvec",
+-]
+-
+ [[package]]
+ name = "polyval"
+ version = "0.7.3"
+@@ -6089,21 +6011,6 @@ version = "0.7.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1e061d1b48cb8d38042de4ae0a7a6401009d6143dc80d2e2d6f31f0bdd6470c7"
+ 
+-[[package]]
+-name = "resvg"
+-version = "0.50.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "77bb4b284cf8a5c8ae721594af53387fb755d2196fddb32b2acfb4fa9251fa0c"
+-dependencies = [
+- "bytemuck",
+- "log",
+- "pico-args",
+- "rgb",
+- "svgtypes",
+- "tiny-skia",
+- "usvg",
+-]
+-
+ [[package]]
+ name = "rfc6979"
+ version = "0.6.0"
+@@ -6114,15 +6021,6 @@ dependencies = [
+  "hmac 0.13.0",
+ ]
+ 
+-[[package]]
+-name = "rgb"
+-version = "0.8.53"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
+-dependencies = [
+- "bytemuck",
+-]
+-
+ [[package]]
+ name = "ring"
+ version = "0.17.14"
+@@ -6219,15 +6117,6 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
+-[[package]]
+-name = "roxmltree"
+-version = "0.21.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+-dependencies = [
+- "memchr",
+-]
+-
+ [[package]]
+ name = "rsa"
+ version = "0.9.10"
+@@ -6564,39 +6453,6 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
+-[[package]]
+-name = "scim"
+-version = "1.2.4"
+-dependencies = [
+- "common",
+- "compact_str",
+- "directory",
+- "http_proto",
+- "hyper",
+- "icu_locale",
+- "jmap",
+- "jmap_proto",
+- "registry",
+- "scim-proto",
+- "serde",
+- "serde_json",
+- "services",
+- "store",
+- "trc",
+- "types",
+- "utils",
+- "xxhash-rust",
+-]
+-
+-[[package]]
+-name = "scim-proto"
+-version = "1.2.4"
+-dependencies = [
+- "hashify",
+- "serde",
+- "serde_json",
+-]
+-
+ [[package]]
+ name = "scopeguard"
+ version = "1.2.0"
+@@ -7103,15 +6959,6 @@ dependencies = [
+  "time",
+ ]
+ 
+-[[package]]
+-name = "simplecss"
+-version = "0.2.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "7a9c6883ca9c3c7c90e888de77b7a5c849c779d25d74a1269b0218b14e8b136c"
+-dependencies = [
+- "log",
+-]
+-
+ [[package]]
+ name = "siphasher"
+ version = "1.0.4"
+@@ -7501,15 +7348,6 @@ dependencies = [
+  "zstd",
+ ]
+ 
+-[[package]]
+-name = "strict-num"
+-version = "0.1.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
+-dependencies = [
+- "float-cmp",
+-]
+-
+ [[package]]
+ name = "string_cache"
+ version = "0.11.0"
+@@ -7557,16 +7395,6 @@ version = "2.6.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+ 
+-[[package]]
+-name = "svgtypes"
+-version = "0.16.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9f12b12995e3638c70618c1facb1ce65302f6a6f706b675f07c58a5d7391120e"
+-dependencies = [
+- "kurbo",
+- "siphasher",
+-]
+-
+ [[package]]
+ name = "syn"
+ version = "2.0.119"
+@@ -7795,32 +7623,6 @@ dependencies = [
+  "time-core",
+ ]
+ 
+-[[package]]
+-name = "tiny-skia"
+-version = "0.12.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea"
+-dependencies = [
+- "arrayref",
+- "arrayvec",
+- "bytemuck",
+- "cfg-if",
+- "log",
+- "png",
+- "tiny-skia-path",
+-]
+-
+-[[package]]
+-name = "tiny-skia-path"
+-version = "0.12.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "edca365c3faccca67d06593c5980fa6c57687de727a03131735bb85f01fdeeb9"
+-dependencies = [
+- "arrayref",
+- "bytemuck",
+- "strict-num",
+-]
+-
+ [[package]]
+ name = "tinystr"
+ version = "0.8.5"
+@@ -8427,25 +8229,6 @@ dependencies = [
+  "serde",
+ ]
+ 
+-[[package]]
+-name = "usvg"
+-version = "0.50.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "bdb896f04730b97805bbc3191fc57e4bf03face0f14577dd42e783c4d8c98802"
+-dependencies = [
+- "data-url",
+- "imagesize",
+- "kurbo",
+- "log",
+- "pico-args",
+- "roxmltree",
+- "simplecss",
+- "siphasher",
+- "strict-num",
+- "svgtypes",
+- "tiny-skia-path",
+-]
+-
+ [[package]]
+ name = "utf8_iter"
+ version = "1.1.0"
+diff --git a/crates/common/Cargo.toml b/crates/common/Cargo.toml
+index a7059d7..f6374cb 100644
+--- a/crates/common/Cargo.toml
++++ b/crates/common/Cargo.toml
+@@ -47,8 +47,6 @@ pem = "4.0"
+ jiff = "1.0.3"
+ hyper = { version = "1.13.0", features = ["server", "http1", "http2"] }
+ imagesize = "0.15"
+-image = { version = "0.25", default-features = false, features = ["png", "webp"], optional = true }
+-resvg = { version = "0.50", default-features = false, optional = true }
+ sha1 = "0.11"
+ sha2 = "0.11"
+ siphasher = "1"
+diff --git a/crates/common/src/storage/metadata/mod.rs b/crates/common/src/storage/metadata/mod.rs
+index 9715b31..a1e6e54 100644
+--- a/crates/common/src/storage/metadata/mod.rs
++++ b/crates/common/src/storage/metadata/mod.rs
+@@ -164,10 +164,7 @@ impl BatchCursor {
+     }
+ }
+ 
+-fn add_quota(
+-    batch: &mut BatchBuilder,
+-    delta: i64,
+-) {
++fn add_quota(batch: &mut BatchBuilder, delta: i64) {
+     if delta != 0 {
+         batch.add(ValueClass::Quota, delta);
+     }
+@@ -239,7 +236,7 @@ impl MetadataWrite {
+             Some(stored) => batch.set(MetadataClass::Shared, stored.into_bytes()),
+             None => batch.clear(MetadataClass::Shared),
+         };
+-        
++
+         add_quota(batch, delta);
+ 
+         let sync_collection = SyncCollection::from(self.collection);
+@@ -332,7 +329,7 @@ impl PrivateMetadataWrite {
+ 
+         if delta != 0 {
+             batch.with_account_id(viewer);
+-            
++
+             add_quota(batch, delta);
+         }
+ 
+diff --git a/crates/common/src/storage/metadata/stored.rs b/crates/common/src/storage/metadata/stored.rs
+index 3db3474..08cc35c 100644
+--- a/crates/common/src/storage/metadata/stored.rs
++++ b/crates/common/src/storage/metadata/stored.rs
+@@ -65,12 +65,9 @@ impl StoredEntry {
+         batch.clear(class);
+     }
+ 
+-    pub fn release(
+-        &self,
+-        batch: &mut BatchBuilder,
+-    ) {
++    pub fn release(&self, batch: &mut BatchBuilder) {
+         self.clear(batch, MetadataClass::Shared);
+-        
++
+         add_quota(batch, -i64::from(self.size));
+     }
+ }
+diff --git a/crates/common/src/storage/mod.rs b/crates/common/src/storage/mod.rs
+index 9d606f4..5a90ae2 100644
+--- a/crates/common/src/storage/mod.rs
++++ b/crates/common/src/storage/mod.rs
+@@ -6,11 +6,11 @@
+ 
+ use crate::Server;
+ use directory::Directory;
++use registry::schema::enums::TaskType;
+ use registry::{
+     schema::{enums::StorageQuota, prelude::ObjectType},
+     types::EnumImpl,
+ };
+-use registry::schema::enums::TaskType;
+ use std::sync::Arc;
+ use store::{
+     BlobStore, InMemoryStore, IterateParams, RegistryStore, SearchStore, Store, U16_LEN, ValueKey,
+@@ -35,7 +35,6 @@ pub mod transaction;
+ #[derive(Debug, Clone)]
+ pub struct ObjectQuota([u32; StorageQuota::COUNT]);
+ 
+-
+ impl Server {
+     #[inline(always)]
+     pub fn registry(&self) -> &RegistryStore {
+@@ -62,7 +61,6 @@ impl Server {
+         &self.core.storage.memory
+     }
+ 
+-
+     #[inline(always)]
+     pub fn get_directory(&self, id: &u32) -> Option<&Arc<Directory>> {
+         self.core.storage.directories.get(id)
+diff --git a/crates/common/src/telemetry/metrics/mod.rs b/crates/common/src/telemetry/metrics/mod.rs
+index daecc10..e43b2c9 100644
+--- a/crates/common/src/telemetry/metrics/mod.rs
++++ b/crates/common/src/telemetry/metrics/mod.rs
+@@ -10,10 +10,6 @@ use trc::{Collector, MetricType};
+ pub mod otel;
+ pub mod prometheus;
+ 
+-
+-#[cfg(any())]
+-pub mod test_data;
+-
+ impl Inner {
+     pub fn refresh_live_gauges(&self) {
+         let budget = &self.data.memory_budget;
+diff --git a/crates/email/src/message/delete.rs b/crates/email/src/message/delete.rs
+index e4c0104..15ae92f 100644
+--- a/crates/email/src/message/delete.rs
++++ b/crates/email/src/message/delete.rs
+@@ -269,9 +269,7 @@ impl EmailDeletion for Server {
+ 
+         // Delete messages
+         let mut batch = BatchBuilder::new();
+-        let changed_by = ChangedBy {
+-            account_id,
+-        };
++        let changed_by = ChangedBy { account_id };
+         self.emails_delete(account_id, changed_by, &mut batch, destroy_ids)
+             .await?;
+         self.commit_batch(batch).await?;
+diff --git a/crates/exchange/src/store/cleanup.rs b/crates/exchange/src/store/cleanup.rs
+index fe54c9d..c5a65c8 100644
+--- a/crates/exchange/src/store/cleanup.rs
++++ b/crates/exchange/src/store/cleanup.rs
+@@ -454,9 +454,7 @@ impl ExchangeCleanup for Server {
+                 .caused_by(trc::location!())?;
+         }
+ 
+-        let owner = QuotaOwner::new(
+-            account_id,
+-        );
++        let owner = QuotaOwner::new(account_id);
+         let mut change_mark = Some(change_mark);
+         if !dead_virtuals.is_empty()
+             && !tombstone_virtuals(self, account_id, owner, &virtuals, &dead_virtuals).await?
+diff --git a/crates/exchange/src/store/mod.rs b/crates/exchange/src/store/mod.rs
+index 0e9c1c4..7f028dc 100644
+--- a/crates/exchange/src/store/mod.rs
++++ b/crates/exchange/src/store/mod.rs
+@@ -94,12 +94,8 @@ impl FolderRef {
+ }
+ 
+ impl QuotaOwner {
+-    pub fn new(
+-        account_id: u32,
+-    ) -> Self {
+-        QuotaOwner {
+-            account_id,
+-        }
++    pub fn new(account_id: u32) -> Self {
++        QuotaOwner { account_id }
+     }
+ 
+     pub fn add(self, batch: &mut BatchBuilder, delta: i64) {
+diff --git a/crates/http/src/api/mod.rs b/crates/http/src/api/mod.rs
+index 99f3f82..bbe6dc9 100644
+--- a/crates/http/src/api/mod.rs
++++ b/crates/http/src/api/mod.rs
+@@ -131,10 +131,9 @@ impl ManagementApi for Server {
+                     ..
+                 } = self.authenticate_headers(req, session).await?;
+ 
+-                
+                 static SCHEMA_JSON: &[u8] =
+                     include_bytes!("../../../../resources/schema/schema_oss.json.gz");
+-                
++
+                 const SCHEMA_HASH: &str =
+                     include_str!("../../../../resources/schema/schema_oss.json.sha256");
+ 
+@@ -240,10 +239,7 @@ impl ManagementApi for Server {
+             let grant = if path.starts_with("/api/live/delivery") {
+                 Some((GrantType::LiveDelivery, Permission::LiveDeliveryTest))
+             } else {
+-                
+-                {
+-                    None
+-                }
++                None
+             };
+ 
+             if let Some((grant_type, permission)) = grant {
+diff --git a/crates/jmap/src/registry/set.rs b/crates/jmap/src/registry/set.rs
+index 6596f72..bd85318 100644
+--- a/crates/jmap/src/registry/set.rs
++++ b/crates/jmap/src/registry/set.rs
+@@ -140,7 +140,6 @@ async fn registry_object_set(
+             .await
+             .caused_by(trc::location!())?
+         {
+-            
+             let is_tenant_mismatch = false;
+             if is_tenant_mismatch
+                 || (is_account_filtered
+@@ -254,7 +253,7 @@ async fn registry_object_set(
+ 
+         // Validate objects
+         let mut tasks = Vec::new();
+-        
++
+         let outbound_policy = OutboundPolicy::Trusted;
+         let result = match &mut new_object.inner {
+             ObjectInner::ExternalPublicKey(key) => {
+@@ -338,9 +337,7 @@ async fn registry_object_set(
+                     .map(|old| BrandLevel::global(old.clone()).brand);
+                 validate_brand(
+                     server,
+-                    BrandTarget {
+-                        parent: None,
+-                    },
++                    BrandTarget { parent: None },
+                     &BrandLevel::global(branding.as_ref().clone()).brand,
+                     old.as_ref(),
+                 )
+@@ -569,7 +566,6 @@ async fn registry_object_set(
+             .await
+             .caused_by(trc::location!())?
+             .filter(|object| {
+-                
+                 let is_tenant_mismatch = false;
+                 !(is_tenant_mismatch
+                     || (is_account_filtered
+@@ -1099,7 +1095,6 @@ impl Modification {
+         }
+     }
+ 
+-
+     fn as_dns_server(&self) -> Option<&DnsServer> {
+         match self {
+             Modification::Create { .. } => None,
+@@ -1171,4 +1166,3 @@ pub(crate) fn map_write_error(err: RegistryWriteResult) -> SetError<Property> {
+         RegistryWriteResult::Success(_) => unreachable!(),
+     }
+ }
+-
+diff --git a/crates/main/Cargo.toml b/crates/main/Cargo.toml
+index dfeab40..0b166d4 100644
+--- a/crates/main/Cargo.toml
++++ b/crates/main/Cargo.toml
+@@ -49,9 +49,9 @@ tikv-jemallocator = "0.7"
+ tikv-jemallocator = { version = "0.7", features = ["unprefixed_malloc_on_supported_platforms"] }
+ 
+ [features]
+-#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats",  "zenoh", "kafka"]
+-#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", ]
+-default = ["rocks",  "keep", "exchange"]
++#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "zenoh", "kafka"]
++#default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats"]
++default = ["rocks", "keep", "exchange"]
+ sqlite = ["store/sqlite", "directory/sqlite"]
+ foundationdb = ["store/foundation-native", "common/foundation"]
+ foundationdb-c = ["store/foundation-c", "common/foundation"]
+diff --git a/crates/registry/src/jmap/patch.rs b/crates/registry/src/jmap/patch.rs
+index 2184d69..4a72659 100644
+--- a/crates/registry/src/jmap/patch.rs
++++ b/crates/registry/src/jmap/patch.rs
+@@ -57,7 +57,6 @@ impl<'x> JsonPointerPatch<'x> {
+         self
+     }
+ 
+-
+     pub fn with_can_set_account(mut self, can_set_account: bool) -> Self {
+         self.can_set_account = can_set_account;
+         self
+@@ -116,7 +115,9 @@ impl<'x> JsonPointerPatch<'x> {
+             .unwrap_or_default()
+             .to_vec();
+         if let Some(key) = key {
+-            items.push(JsonPointerItem::Key(Key::Owned(key.to_string().into_owned())));
++            items.push(JsonPointerItem::Key(Key::Owned(
++                key.to_string().into_owned(),
++            )));
+         }
+         PatchError {
+             path: JsonPointer::new(items).to_string(),
+@@ -154,7 +155,6 @@ impl<'x> JsonPointerPatch<'x> {
+         ))
+     }
+ 
+-
+     pub fn assert_can_set_account(self) -> Result<Self, PatchError> {
+         if self.can_set_account {
+             Ok(self)
+diff --git a/crates/registry/src/schema/properties_impl.rs b/crates/registry/src/schema/properties_impl.rs
+index 4319ffb..4869fad 100644
+--- a/crates/registry/src/schema/properties_impl.rs
++++ b/crates/registry/src/schema/properties_impl.rs
+@@ -9,7 +9,6 @@
+ use crate::schema::prelude::*;
+ 
+ impl EnumImpl for ObjectType {
+-    
+     fn parse(value: &str) -> Option<Self> {
+         hashify::map! {
+             value.as_bytes(),
+@@ -419,7 +418,6 @@ impl<'de> serde::Deserialize<'de> for ObjectType {
+ }
+ 
+ impl EnumImpl for Property {
+-    
+     fn parse(value: &str) -> Option<Self> {
+         hashify::map! {
+             value.as_bytes(),
+@@ -3910,13 +3908,11 @@ impl ObjectType {
+                     IndexSchemaValueType::Keyword,
+                 ),
+             ],
+-            ObjectType::AcmeProvider => vec![
+-                IndexSchema::new(
+-                    Property::Text,
+-                    IndexSchemaType::Search,
+-                    IndexSchemaValueType::Text,
+-                ),
+-            ],
++            ObjectType::AcmeProvider => vec![IndexSchema::new(
++                Property::Text,
++                IndexSchemaType::Search,
++                IndexSchemaValueType::Text,
++            )],
+             ObjectType::AllowedIp => vec![IndexSchema::new(
+                 Property::Address,
+                 IndexSchemaType::Unique,
+@@ -3937,17 +3933,13 @@ impl ObjectType {
+                 IndexSchemaType::Unique,
+                 IndexSchemaValueType::Keyword,
+             )],
+-            ObjectType::Directory => vec![
+-            ],
+-            ObjectType::DkimSignature => vec![
+-                IndexSchema::new(
+-                    Property::DomainId,
+-                    IndexSchemaType::Search,
+-                    IndexSchemaValueType::Id,
+-                ),
+-            ],
+-            ObjectType::DnsServer => vec![
+-            ],
++            ObjectType::Directory => vec![],
++            ObjectType::DkimSignature => vec![IndexSchema::new(
++                Property::DomainId,
++                IndexSchemaType::Search,
++                IndexSchemaValueType::Id,
++            )],
++            ObjectType::DnsServer => vec![],
+             ObjectType::Domain => vec![
+                 IndexSchema::new(
+                     Property::Text,
+@@ -3997,13 +3989,11 @@ impl ObjectType {
+                     IndexSchemaValueType::Enum,
+                 ),
+             ],
+-            ObjectType::MailingList => vec![
+-                IndexSchema::new(
+-                    Property::Text,
+-                    IndexSchemaType::Search,
+-                    IndexSchemaValueType::Text,
+-                ),
+-            ],
++            ObjectType::MailingList => vec![IndexSchema::new(
++                Property::Text,
++                IndexSchemaType::Search,
++                IndexSchemaValueType::Text,
++            )],
+             ObjectType::MaskedEmail => vec![IndexSchema::new(
+                 Property::AccountId,
+                 IndexSchemaType::Search,
+@@ -4078,13 +4068,11 @@ impl ObjectType {
+                 IndexSchemaType::Search,
+                 IndexSchemaValueType::Id,
+             )],
+-            ObjectType::Role => vec![
+-                IndexSchema::new(
+-                    Property::Description,
+-                    IndexSchemaType::Search,
+-                    IndexSchemaValueType::Text,
+-                ),
+-            ],
++            ObjectType::Role => vec![IndexSchema::new(
++                Property::Description,
++                IndexSchemaType::Search,
++                IndexSchemaValueType::Text,
++            )],
+             ObjectType::SieveSystemScript => vec![IndexSchema::new(
+                 Property::Name,
+                 IndexSchemaType::Unique,
+diff --git a/crates/services/src/index_queue/reindex.rs b/crates/services/src/index_queue/reindex.rs
+index 07950a0..1408d61 100644
+--- a/crates/services/src/index_queue/reindex.rs
++++ b/crates/services/src/index_queue/reindex.rs
+@@ -8,6 +8,7 @@ use crate::index_queue::REINDEX_QUEUE_RATE;
+ use common::{Server, storage::dav::FILE_KIND_FILE};
+ use email::cache::MessageCacheFetch;
+ use groupware::cache::GroupwareCache;
++use std::{mem, time::Duration};
+ use store::{
+     IterateParams, U32_LEN, ValueKey,
+     write::{
+@@ -15,7 +16,6 @@ use store::{
+         key::DeserializeBigEndian,
+     },
+ };
+-use std::{mem, time::Duration};
+ use tokio::time::{Instant, sleep_until};
+ use trc::AddContext;
+ use types::collection::SyncCollection;
+@@ -28,7 +28,6 @@ struct PacedQueue {
+     next: Instant,
+ }
+ 
+-
+ pub(crate) async fn reindex_account(server: &Server, account_id: u32) -> trc::Result<()> {
+     for index in [
+         SearchIndex::Email,
+@@ -154,7 +153,6 @@ async fn clear_queued_updates(
+     Ok(())
+ }
+ 
+-
+ impl PacedQueue {
+     fn new() -> Self {
+         PacedQueue {
+diff --git a/crates/store/src/build/swap.rs b/crates/store/src/build/swap.rs
+index f530ddf..20d5819 100644
+--- a/crates/store/src/build/swap.rs
++++ b/crates/store/src/build/swap.rs
+@@ -25,12 +25,10 @@ impl BlobStore {
+         configured: &BlobStore,
+     ) -> Result<Self, String> {
+         match config {
+-            structs::BlobSwapStore::Default => {
+-                match configured {
+-                    BlobStore::Fs(_) => Err(NO_FILESYSTEM.to_string()),
+-                    _ => Ok(configured.clone()),
+-                }
+-            }
++            structs::BlobSwapStore::Default => match configured {
++                BlobStore::Fs(_) => Err(NO_FILESYSTEM.to_string()),
++                _ => Ok(configured.clone()),
++            },
+             #[cfg(feature = "foundation")]
+             structs::BlobSwapStore::FoundationDb(store) => {
+                 crate::backend::foundationdb::FdbStore::open_shared(

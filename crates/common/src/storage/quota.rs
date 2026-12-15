@@ -43,10 +43,8 @@ impl Server {
             }
         }
 
-
         Ok(())
     }
-
 
     pub fn limit_disk_quota(&self, batch: &mut BatchBuilder, account: &AccountCache) {
         if account.quota_disk != 0 {
@@ -92,7 +90,6 @@ impl Server {
 
         Ok(budget)
     }
-
 
     #[inline(always)]
     pub fn object_quota(&self, user_quotas: Option<&ObjectQuota>, object: StorageQuota) -> u32 {
@@ -241,7 +238,6 @@ impl ObjectQuota {
         self.0[item as usize]
     }
 }
-
 
 impl Default for ObjectQuota {
     fn default() -> Self {

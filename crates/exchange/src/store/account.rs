@@ -401,7 +401,6 @@ impl ExchangeAccountStore for Server {
         access_token: &AccessToken,
         account_id: u32,
     ) -> trc::Result<QuotaOwner> {
-        
         {
             let _ = access_token;
             Ok(QuotaOwner::new(account_id))

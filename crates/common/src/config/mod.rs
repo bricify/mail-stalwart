@@ -53,7 +53,6 @@ impl Core {
     }
 
     async fn build(bp: &mut Bootstrap, storage: Storage) -> Box<Self> {
-
         let metadata = MetadataConfig::parse(bp).await;
         let email = EmailConfig::parse(bp).await;
         let blob = BlobConfig::parse(bp).await;

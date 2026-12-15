@@ -54,5 +54,4 @@ impl BlobStore {
             }
         }
     }
-
 }

@@ -124,7 +124,6 @@ pub(crate) fn build_index(
             let value = if set { used as i64 } else { -(used as i64) };
 
             batch.add(ValueClass::Quota, value);
-
         }
         IndexValue::ObjectCount(kind) => {
             batch.add(ValueClass::ObjectCount(kind), if set { 1 } else { -1 });
@@ -398,7 +397,6 @@ pub(crate) fn merge_index(
         (IndexValue::Quota { used: old_used }, IndexValue::Quota { used: new_used }) => {
             let value = new_used as i64 - old_used as i64;
             batch.add(ValueClass::Quota, value);
-
         }
         (IndexValue::ObjectCount(old_kind), IndexValue::ObjectCount(new_kind)) => {
             batch

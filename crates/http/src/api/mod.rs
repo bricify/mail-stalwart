@@ -5,9 +5,11 @@
  */
 
 pub mod diagnose;
+pub mod operations;
 
 use crate::{
     api::diagnose::{DeliveryStage, DeliveryTarget, spawn_delivery_diagnose},
+    api::operations::OperationsHttpApi,
     auth::{
         authenticate::{Authenticator, HttpAuthenticated},
         oauth::{auth::OAuthApiHandler, request_origin},
@@ -62,6 +64,7 @@ impl ManagementApi for Server {
         let path = req.uri().path().split('/').skip(2).collect::<Vec<_>>();
 
         match path.first().copied().unwrap_or_default() {
+            "operations" => self.handle_operations_request(req, session).await,
             "auth" if is_post => {
                 self.is_http_anonymous_request_allowed(session.remote_ip)
                     .await?;

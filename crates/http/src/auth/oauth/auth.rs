@@ -889,7 +889,6 @@ impl ConsentHandler for Server {
             Err(response) => return Ok(response),
         };
 
-
         match consent {
             Some(true) => {}
             Some(false) => {

@@ -168,7 +168,6 @@ impl<'x> RequestError<'x> {
         )
     }
 
-
     pub fn too_many_requests() -> Self {
         RequestError::blank(
             429,

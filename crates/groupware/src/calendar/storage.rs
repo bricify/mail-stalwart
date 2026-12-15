@@ -773,7 +773,6 @@ impl DestroyArchive<Archive<&ArchivedCalendarEvent>> {
                 .caused_by(trc::location!())?;
         }
 
-
         server
             .release_or_read(
                 cleanup,

@@ -9,7 +9,10 @@ pub mod email;
 pub mod public;
 pub mod text;
 
-use crate::Server;
+use crate::{
+    Server,
+    operations_brand::{BrandConfig, OperationsBrandApi},
+};
 use ahash::AHashMap;
 use registry::schema::{
     enums::Locale,
@@ -67,6 +70,7 @@ impl BrandCache {
 }
 
 pub struct ResolvedBrand {
+    pub(crate) operations_brand: Option<BrandConfig>,
     key: BrandKey,
     tenant_id: Option<u32>,
     is_enterprise: bool,
@@ -128,9 +132,7 @@ impl BrandLevel {
             policy: OutboundPolicy::Trusted,
         }
     }
-
 }
-
 
 impl ResolvedBrand {
     pub fn resolve(
@@ -144,7 +146,7 @@ impl ResolvedBrand {
             brand,
             policy,
         } = level;
-        
+
         let (access, _) = (
             TextAccess {
                 footer_text: true,
@@ -177,6 +179,7 @@ impl ResolvedBrand {
             plain,
             translations,
         };
+        let operations_brand = parent.as_ref().and_then(|p| p.operations_brand.clone());
         let parent = parent.and_then(|parent| {
             if parent.texts.is_empty() {
                 parent.parent.clone()
@@ -186,6 +189,7 @@ impl ResolvedBrand {
         });
 
         ResolvedBrand {
+            operations_brand,
             key,
             tenant_id,
             is_enterprise,
@@ -207,9 +211,7 @@ impl ResolvedBrand {
         self.is_enterprise
     }
 
-
     pub fn hide_powered_by(&self) -> bool {
-        
         false
     }
 
@@ -306,10 +308,10 @@ impl Server {
                     .await
                     .caused_by(trc::location!())?
                     .unwrap_or_default();
-                self.cache_brand(
-                    ResolvedBrand::resolve(BrandLevel::global(branding), None, is_enterprise),
-                    generation,
-                )
+                let mut resolved =
+                    ResolvedBrand::resolve(BrandLevel::global(branding), None, is_enterprise);
+                resolved.operations_brand = Some(self.operations_brand().await?);
+                self.cache_brand(resolved, generation)
             }
         };
 
@@ -328,7 +330,7 @@ impl Server {
                 else {
                     return Ok(global);
                 };
-                
+
                 let (tenant_id, parent, policy) = (None, global, OutboundPolicy::Trusted);
 
                 Ok(self.cache_brand(
@@ -370,7 +372,6 @@ impl Server {
     }
 
     fn brand_edition(&self) -> bool {
-        
         false
     }
 }

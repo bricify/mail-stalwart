@@ -62,7 +62,7 @@ impl ContainerCleanup {
         batch
             .with_account_id(account_id)
             .with_collection(self.collection);
-        
+
         entry.release(batch);
         true
     }
@@ -144,13 +144,12 @@ impl Server {
             batch
                 .with_account_id(account_id)
                 .with_collection(cleanup.collection);
-            
+
             entry.release(batch);
             cursor.restore(batch);
         }
         Ok(())
     }
-
 
     pub async fn destroy_viewer_metadata(&self, viewer_id: u32) -> trc::Result<()> {
         let owners = self.metadata_owners(viewer_id).await?;
@@ -247,7 +246,7 @@ impl Server {
                 .ok()
                 .and_then(|position| usage.get(position))
                 .map_or(0, |(_, bytes)| *bytes);
-            
+
             let refund = if bytes != 0 {
                 self.try_account(viewer_id)
                     .await?
@@ -320,7 +319,6 @@ fn release_viewer(
     };
     batch.with_account_id(viewer_id);
     if let Some(refund) = refund {
-        
         add_quota(batch, -refund.bytes);
     }
     for link in links {

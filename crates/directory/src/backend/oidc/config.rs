@@ -63,7 +63,6 @@ impl OpenIdDirectory {
             }
         };
 
-        
         let outbound_policy = OutboundPolicy::Trusted;
 
         if matches!(opaque_validation, OpaqueValidation::UserInfo)

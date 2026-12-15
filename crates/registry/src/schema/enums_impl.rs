@@ -796,7 +796,6 @@ impl<'de> serde::Deserialize<'de> for BackupVerifyMode {
 }
 
 impl EnumImpl for BlobStoreType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -4745,7 +4744,6 @@ impl<'de> serde::Deserialize<'de> for HttpLookupFormatType {
 }
 
 impl EnumImpl for InMemoryStoreType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -4920,7 +4918,6 @@ impl<'de> serde::Deserialize<'de> for IndexStatusType {
 }
 
 impl EnumImpl for IndexType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -6519,7 +6516,6 @@ impl<'de> serde::Deserialize<'de> for LogRotateFrequency {
 }
 
 impl EnumImpl for LookupStoreType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -8807,7 +8803,6 @@ impl<'de> serde::Deserialize<'de> for PasswordStrength {
 }
 
 impl EnumImpl for Permission {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -14881,7 +14876,6 @@ impl<'de> serde::Deserialize<'de> for TaskStatusType {
 }
 
 impl EnumImpl for TaskStoreMaintenanceType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -14967,7 +14961,6 @@ impl<'de> serde::Deserialize<'de> for TaskStoreMaintenanceType {
 }
 
 impl EnumImpl for TaskType {
-    
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),

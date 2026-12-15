@@ -271,7 +271,6 @@ async fn registry_object_get(
             .await
             .caused_by(trc::location!())?
         {
-            
             let is_tenant_mismatch = false;
             if is_tenant_mismatch
                 || (is_account_filtered
@@ -365,7 +364,6 @@ impl RegistryGetResponse<'_> {
     pub fn insert(&mut self, id: Id, mut object: JmapValue<'static>) {
         let object_map = object.as_object_mut().unwrap();
 
-        
         let is_tenant_removed = false;
         if !is_tenant_removed && self.is_account_filtered {
             object_map.remove(&Key::Property(Property::AccountId));

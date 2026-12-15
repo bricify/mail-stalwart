@@ -845,7 +845,7 @@ impl EmailIngest for Server {
         batch
             .with_collection(Collection::Email)
             .create_document(document_slot);
-        
+
         batch
             .index_message(message, &extra_headers, blob_hash.clone(), data)
             .caused_by(trc::location!())?;

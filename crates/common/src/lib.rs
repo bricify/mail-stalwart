@@ -86,11 +86,12 @@ pub mod i18n;
 pub mod ipc;
 pub mod manager;
 pub mod network;
+pub mod operations;
+pub mod operations_brand;
 pub mod scripts;
 pub mod sharing;
 pub mod storage;
 pub mod telemetry;
-
 
 pub use psl;
 
@@ -195,6 +196,9 @@ pub struct Data {
 
     pub applications: WebApplications,
     pub brands: Mutex<BrandCache>,
+    /// Small, short-lived derived snapshots; never caches permissions or access audit.
+    pub operations_domain_health_cache: Mutex<Option<(u64, serde_json::Value)>>,
+    pub operations_rows_cache: Mutex<operations::OperationsSnapshotCache>,
 
     pub smtp_connectors: TlsConnectors,
     pub memory_budget: MemoryBudget,
@@ -624,7 +628,6 @@ pub struct Core {
     pub metadata: MetadataConfig,
     pub metrics: Metrics,
     pub blob: BlobConfig,
-
 }
 
 pub trait BuildServer {

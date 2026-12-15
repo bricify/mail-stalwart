@@ -69,8 +69,6 @@ pub struct OabRow {
 }
 
 impl OabTenant {
-
-    
     pub fn of(_: &AccessToken) -> Self {
         OabTenant(NO_TENANT)
     }

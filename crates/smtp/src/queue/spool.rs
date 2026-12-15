@@ -273,7 +273,6 @@ impl MessageWrapper {
     fn event_class(&self, queue_name: QueueName, due: u64) -> ValueClass {
         queue_event_class(self.queue_id, queue_name, due)
     }
-
 }
 
 impl LockedWrite {
@@ -546,7 +545,6 @@ impl MessageWrapper {
             return QueueOutcome::Failed;
         }
 
-
         // Write message to queue
         let mut batch = BatchBuilder::new();
 
@@ -679,6 +677,55 @@ impl MessageWrapper {
                 ValueClass::Queue(QueueClass::Message(self.queue_id)),
                 serialized,
             );
+
+        // Archive retention and acceptance history are part of this exact queue
+        // transaction. A failed operations write prevents SMTP acceptance.
+        let parsed = mail_parser::MessageParser::default().parse(message.as_ref());
+        let subject = parsed
+            .as_ref()
+            .and_then(|message| message.subject())
+            .unwrap_or_default()
+            .to_string();
+        let search_text = parsed
+            .as_ref()
+            .and_then(|message| message.body_text(0))
+            .map(|text| text.into_owned())
+            .unwrap_or_default();
+        let direction = match event {
+            trc::QueueEvent::AuthenticatedMessageQueued => "outbound",
+            trc::QueueEvent::MessageQueued => "inbound",
+            _ => "system",
+        };
+        if let Err(err) = server
+            .operations_archive_queue_with_metadata(
+                &mut batch,
+                self.queue_id,
+                session_id,
+                direction,
+                &self.message.received_from_ip.to_string(),
+                self.message.return_path.as_ref(),
+                self.message
+                    .recipients
+                    .iter()
+                    .map(|r| r.address.to_string())
+                    .collect(),
+                subject,
+                search_text,
+                &self.message.blob_hash,
+                blob_size as u64,
+                parsed
+                    .as_ref()
+                    .map(common::operations::OperationsMessageMetadata::from_message)
+                    .unwrap_or_default(),
+            )
+            .await
+        {
+            trc::error!(
+                err.details("Cannot prepare durable mail archive and acceptance history")
+                    .span_id(session_id)
+            );
+            return QueueOutcome::Failed;
+        }
 
         if let Err(err) = server.store().write_batch(&mut batch).await {
             if err.matches(EventType::Limit(LimitEvent::Quota)) {

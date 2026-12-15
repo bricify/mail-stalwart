@@ -334,13 +334,11 @@ impl ResolvedClient {
 
     pub fn is_verified(&self) -> bool {
         match self {
-            
             ResolvedClient::Registered(_) => true,
             ResolvedClient::RegisteredApplication(_) | ResolvedClient::Application(_) => true,
             ResolvedClient::Stateless(_) | ResolvedClient::Cimd(_) => false,
         }
     }
-
 
     pub fn display_name(&self) -> Option<&str> {
         match self {

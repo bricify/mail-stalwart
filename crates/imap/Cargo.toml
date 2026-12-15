@@ -25,6 +25,5 @@ rand = "0.10.4"
 compact_str = "0.10.0"
 
 [features]
-
 [lints]
 workspace = true

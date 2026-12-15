@@ -488,7 +488,6 @@ impl DestroyArchive<Archive<&ArchivedContactCard>> {
             .await?;
         let current = card_current(self.0, content_.as_ref())?;
 
-
         batch
             .with_account_id(account_id)
             .with_collection(Collection::ContactCard)

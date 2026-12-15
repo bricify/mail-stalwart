@@ -258,7 +258,6 @@ impl FileUpdateRequestHandler for Server {
                 resources.resources.count(false)
             })?;
 
-
             // Write blob
             let (blob_hash, blob_hold) = self
                 .hold_blob(

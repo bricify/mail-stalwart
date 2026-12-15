@@ -95,7 +95,6 @@ impl MaintenanceTask for Server {
             }
         }
     }
-
 }
 
 async fn store_maintenance(server: &Server, task: &TaskStoreMaintenance) -> trc::Result<Outcome> {
@@ -205,7 +204,6 @@ async fn store_maintenance(server: &Server, task: &TaskStoreMaintenance) -> trc:
                 .purge_dead_nodes()
                 .await
                 .caused_by(trc::location!())?;
-
 
             trc::event!(
                 Store(StoreEvent::DataStorePurged),
@@ -374,7 +372,6 @@ async fn account_maintenance(
     Ok(Outcome::done())
 }
 
-
 async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> {
     let mut quota = 0;
     let mut emails = 0;
@@ -466,7 +463,6 @@ async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> 
         .caused_by(trc::location!())
         .map(|_| ())
 }
-
 
 async fn reset_imap_uids(server: &Server, account_id: u32) -> trc::Result<(u32, u32)> {
     let mut mailbox_count = 0;

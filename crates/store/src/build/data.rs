@@ -38,5 +38,4 @@ impl Store {
             _ => Err("Binary was not compiled with the selected data store backend".to_string()),
         }
     }
-
 }

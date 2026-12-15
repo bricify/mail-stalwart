@@ -243,8 +243,6 @@ fn is_issuable_name(name: &str, domain: &Domain) -> bool {
                 && psl::domain(hostname.as_bytes()).is_some_and(|d| d.suffix().typ().is_some())))
 }
 
-
-
 fn tenant_id(_domain: &Domain) -> Option<Id> {
     None
 }

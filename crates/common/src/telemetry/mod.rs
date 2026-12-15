@@ -29,7 +29,9 @@ impl Telemetry {
         }
 
         // Update global collector
-        Collector::set_interests(self.tracers.interests);
+        let mut interests = self.tracers.interests;
+        interests.union(&crate::operations::operations_interests());
+        Collector::set_interests(interests);
         Collector::update_custom_levels(self.tracers.levels);
         Collector::set_metrics(self.metrics);
         Collector::reload();
@@ -39,11 +41,12 @@ impl Telemetry {
         // Remove tracers that are no longer active
         let active_subscribers = Collector::get_subscribers();
         for subscribed_id in &active_subscribers {
-            if !self
-                .tracers
-                .subscribers
-                .iter()
-                .any(|tracer| tracer.id == *subscribed_id)
+            if subscribed_id != crate::operations::OPERATIONS_SUBSCRIBER
+                && !self
+                    .tracers
+                    .subscribers
+                    .iter()
+                    .any(|tracer| tracer.id == *subscribed_id)
             {
                 Collector::remove_subscriber(subscribed_id.clone());
             }
@@ -64,7 +67,9 @@ impl Telemetry {
         }
 
         // Update global collector
-        Collector::set_interests(self.tracers.interests);
+        let mut interests = self.tracers.interests;
+        interests.union(&crate::operations::operations_interests());
+        Collector::set_interests(interests);
         Collector::update_custom_levels(self.tracers.levels);
         Collector::set_metrics(self.metrics);
         Collector::reload();

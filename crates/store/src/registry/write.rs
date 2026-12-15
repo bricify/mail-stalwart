@@ -262,7 +262,6 @@ impl RegistryStore {
                         });
                     }
 
-
                     if (object_flags & OBJ_FILTER_ACCOUNT) != 0
                         && let Some(account_id) = account_id
                         && !self
@@ -432,7 +431,6 @@ impl RegistryStore {
                 item_id,
             }))
             .registry_index(object_type_id, item_id, clear_index.keys.iter(), false);
-
 
         self.0
             .store

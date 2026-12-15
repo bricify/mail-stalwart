@@ -48,7 +48,6 @@ static DNS_LOOKUP_TIME: AtomicHistogram<12> =
 static ENCRYPTION_KEY_LOOKUP_TIME: AtomicHistogram<12> =
     AtomicHistogram::<10>::new_short_durations(MetricType::EncryptionKeyLookupTime);
 
-
 static SERVER_MEMORY: AtomicGauge = AtomicGauge::new(MetricType::ServerMemory);
 static QUEUE_COUNT: AtomicGauge = AtomicGauge::new(MetricType::QueueCount);
 static USER_COUNT: AtomicGauge = AtomicGauge::new(MetricType::UserCount);
@@ -251,7 +250,6 @@ impl Collector {
     }
 
     pub fn collect_gauges(is_enterprise: bool) -> impl Iterator<Item = &'static AtomicGauge> {
-        
         static E_GAUGES: &[&AtomicGauge] = &[
             &SERVER_MEMORY,
             &QUEUE_COUNT,
@@ -281,7 +279,6 @@ impl Collector {
     pub fn collect_histograms(
         is_enterprise: bool,
     ) -> impl Iterator<Item = &'static AtomicHistogram<12>> {
-        
         static E_HISTOGRAMS: &[&AtomicHistogram<12>] = &[
             &MESSAGE_INGESTION_TIME,
             &SEARCH_INDEX_TIME,

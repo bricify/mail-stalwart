@@ -221,7 +221,6 @@ impl CardWriter<'_> {
             resources.resources.count(false)
         })?;
 
-
         let created_name = input.name.clone();
         let card = ContactCard {
             names: vec![DavName {

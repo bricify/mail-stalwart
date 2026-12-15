@@ -30,7 +30,6 @@ use registry::{
 use store::write::now;
 use trc::{ClusterEvent, Collector, MetricType, TaskManagerEvent, TelemetryEvent};
 
-
 #[derive(PartialEq, Eq)]
 struct Action {
     due: Instant,
@@ -54,7 +53,6 @@ enum Event {
 struct Queue {
     heap: BinaryHeap<Action>,
 }
-
 
 pub fn spawn_task_scheduler(inner: Arc<Inner>) {
     tokio::spawn(async move {
@@ -129,9 +127,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
 
             // Calculate expensive metrics
             queue.schedule(Instant::now(), Event::CalculateMetrics);
-
         }
-
 
         let mut next_metric_update = Instant::now();
         #[cfg(any())]
@@ -253,8 +249,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             if roles.metrics_push {
                                 let otel = otel.clone();
 
-
-                                
                                 let is_enterprise = false;
 
                                 if is_enterprise {
@@ -291,7 +285,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                         tokio::spawn(async move {
                             let elapsed = Instant::now();
                             if server.core.network.roles.metrics_calculate {
-
                                 if update_other_metrics {
                                     match server.total_accounts().await {
                                         Ok(total) => {
@@ -322,7 +315,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                                     }
                                 }
                             }
-
 
                             match tokio::task::spawn_blocking(memory_stats::memory_stats).await {
                                 Ok(Some(stats)) => {
@@ -401,7 +393,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             }
                         }
                     }
-
                 }
             }
 
@@ -413,7 +404,6 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
         }
     });
 }
-
 
 impl Queue {
     pub fn schedule(&mut self, due: Instant, event: Event) {

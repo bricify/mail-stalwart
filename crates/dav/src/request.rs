@@ -723,7 +723,6 @@ impl DavRequestHandler for Server {
                         .ctx(trc::Key::Elapsed, start_time.elapsed())
                 );
 
-                
                 let is_over_quota = matches!(err_type, EventType::Limit(LimitEvent::Quota));
 
                 match err_type {

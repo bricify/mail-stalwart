@@ -16,8 +16,6 @@ impl Server {
         prometheus: &PrometheusMetrics,
         format: PromFormat,
     ) -> Vec<u8> {
-
-        
         let is_enterprise = false;
 
         if is_enterprise {

@@ -31,7 +31,6 @@ pub(crate) fn acme_client(provider: &AcmeProvider) -> OutboundClient {
     #[cfg(not(any(feature = "dev_mode", stalwart_tests)))]
     let allow_invalid_certs = false;
 
-    
     let policy = OutboundPolicy::Trusted;
 
     OutboundClient::new(

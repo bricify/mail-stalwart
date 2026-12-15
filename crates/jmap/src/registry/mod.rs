@@ -17,8 +17,6 @@ pub trait EnterpriseRegistry {
 }
 
 impl EnterpriseRegistry for Server {
-
-    
     fn assert_enterprise_object(&self, _object_type: ObjectType) -> trc::Result<()> {
         Ok(())
     }

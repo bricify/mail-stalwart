@@ -142,7 +142,6 @@ impl Deserialize for SpamTrainingSample {
     }
 }
 
-
 impl Deserialize for TlsInternalReport {
     fn deserialize(bytes: &[u8]) -> trc::Result<Self> {
         PickledStream::new(bytes)
@@ -211,4 +210,3 @@ impl Deserialize for ObjectIdVersioned {
         Ok(Self { object_id, version })
     }
 }
-

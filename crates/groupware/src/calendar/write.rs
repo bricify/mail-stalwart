@@ -832,7 +832,6 @@ impl EventWriter<'_> {
             );
         }
 
-
         let mut batch = BatchBuilder::new();
         batch.with_account_id(account_id);
         server.limit_disk_quota(&mut batch, &account);

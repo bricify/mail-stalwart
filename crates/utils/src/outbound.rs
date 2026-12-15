@@ -70,7 +70,6 @@ struct PublicResolver;
 pub static TEST_HTTPS_ORIGIN: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
 
 impl OutboundPolicy {
-
     pub fn parse_url(self, url: &str) -> Result<Url, OutboundError> {
         let url = Url::parse(url).map_err(|_| OutboundError::InvalidUrl)?;
         self.check_url(&url).map(|_| url)

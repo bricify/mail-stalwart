@@ -869,7 +869,6 @@ fn delete_email_metadata(
                 }
             };
             metadata.unindex(batch, &thread_subject);
-
         }
         None => {
             trc::event!(

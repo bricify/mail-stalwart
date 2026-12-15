@@ -178,7 +178,6 @@ impl Server {
                 }
             }
             None => {
-
                 let mut aliases = Vec::with_capacity(account.email_aliases.len());
                 for alias in account.email_aliases {
                     if let Some((local, alias_domain)) = self.validate_alias(&alias).await?
@@ -362,7 +361,6 @@ impl Server {
                 }
             }
             None => {
-
                 let mut aliases = Vec::with_capacity(group.email_aliases.len());
                 for alias in group.email_aliases {
                     if let Some((local, alias_domain)) = self.validate_alias(&alias).await?
@@ -415,7 +413,6 @@ impl Server {
             }
         }
     }
-
 
     async fn validate_address<'x>(
         &self,

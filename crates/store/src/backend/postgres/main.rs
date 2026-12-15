@@ -70,13 +70,11 @@ impl PostgresStore {
         let ts_configs = discover_ts_configs(&primary_pool).await;
         let sql = Arc::new(SqlStatements::new());
 
-
         let primary = Store::PostgreSQL(Arc::new(PostgresStore {
             conn_pool: primary_pool,
             ts_configs,
             sql,
         }));
-
 
         Ok(primary)
     }

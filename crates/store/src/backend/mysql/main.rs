@@ -87,7 +87,6 @@ impl MysqlStore {
             sql,
         }));
 
-
         Ok(primary)
     }
 

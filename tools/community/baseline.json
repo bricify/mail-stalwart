@@ -1,0 +1,28 @@
+{
+  "upstream": {
+    "url": "https://github.com/stalwartlabs/stalwart.git",
+    "ref": "refs/heads/main",
+    "commit": "6e832020a8f677af30f9b91535b7773a31f6e7fc"
+  },
+  "distribution": {
+    "url": "https://github.com/bricify/mail-stalwart.git",
+    "legacyMainSha": "a0a86bfe1e86f85929c432c6a5a4fa9c38ecf8fa"
+  },
+  "rulesVersion": "R0",
+  "sanitizer": {
+    "path": "rules/sanitize.py",
+    "sha256": "a55775ae9c816b37edb787aa9d3fcf73747571190a1850eb288ba7d10e89fd92"
+  },
+  "compatibilityPatches": [
+    {
+      "path": "patches/server/compat.patch",
+      "sha256": "dbf103b53c321a3c2ea7a4ac87137164611f50b998a0af24ed22f7c3f2c7ab63"
+    }
+  ],
+  "expectedSanitizedTree": "340a283fcaf5d665adfe5a29c5e074300873ae06",
+  "expectedCandidateTree": "e0cc83fa74d6e0442853d84e07c21a68b8fcf4a9",
+  "review": {
+    "status": "approved",
+    "noRestrictedPatchAdditionsReviewed": true
+  }
+}

@@ -31,7 +31,6 @@ icu_datetime = "~2.4"
 icu_calendar = "~2.4"
 
 [features]
-
 [dev-dependencies]
 
 [lints]

@@ -77,7 +77,6 @@ pub const DOMAIN_FLAG_DKIM2_STRICT: u8 = 1 << 3;
 pub const DOMAIN_FLAG_DNS_MANAGED: u8 = 1 << 4;
 pub const DOMAIN_FLAG_SUB_ADDRESSING_LOCAL_LOOKUP: u8 = 1 << 5;
 
-
 #[derive(Debug, Clone, Default)]
 pub struct AccountCache {
     pub name: Box<str>,
@@ -130,7 +129,6 @@ pub struct MailingListCache {
     pub addresses: Box<[EmailAddress]>,
     pub recipients: Arc<[Box<str>]>,
 }
-
 
 #[derive(Debug, Clone, Default)]
 pub struct PermissionsGroup {
@@ -302,7 +300,6 @@ impl CacheItemWeight for MailingListCache {
     }
 }
 
-
 impl CacheItemWeight for PermissionsGroup {
     fn weight(&self) -> u64 {
         std::mem::size_of::<PermissionsGroup>() as u64
@@ -356,8 +353,6 @@ impl AccountCache {
         self.addresses.first().map(|address| address.domain_id)
     }
 
-
-    
     #[inline]
     pub fn is_same_tenant(&self, _access_token: &AccessToken) -> bool {
         true
@@ -369,11 +364,8 @@ impl DomainCache {
         self.names.first().map(|s| s.as_ref()).unwrap_or_default()
     }
 
-
-    
     #[inline]
     pub fn is_same_tenant(&self, _other: &DomainCache) -> bool {
         true
     }
-
 }

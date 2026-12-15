@@ -23,6 +23,5 @@ zenoh = ["dep:zenoh"]
 kafka = ["dep:rdkafka", "dep:futures"]
 redis = ["dep:redis", "dep:deadpool", "dep:futures", "store/redis"]
 keep = ["dep:hashify", "store/keep"]
-
 [lints]
 workspace = true

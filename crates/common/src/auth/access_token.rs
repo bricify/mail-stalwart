@@ -63,7 +63,7 @@ impl Server {
                     }
                     UserRoles::Custom(custom_roles) => custom_roles.role_ids.as_slice(),
                 };
-                
+
                 let permissions = self
                     .effective_permissions(&account.permissions, role_ids)
                     .await?;
@@ -159,19 +159,15 @@ impl Server {
                 .update_size())
             }
             Account::Group(GroupAccount {
-                roles,
-                permissions,
-                ..
+                roles, permissions, ..
             })
             | Account::Resource(ResourceAccount {
-                roles,
-                permissions,
-                ..
+                roles, permissions, ..
             }) => {
                 let role_ids = roles
                     .role_ids()
                     .unwrap_or(self.core.network.security.default_role_ids_group.as_slice());
-                
+
                 let permissions = self.effective_permissions(&permissions, role_ids).await?;
 
                 Ok(AccessTokenInner {
@@ -559,7 +555,6 @@ impl AccessToken {
         self.inner.account_id
     }
 
-
     pub fn secondary_ids(&self) -> impl Iterator<Item = &u32> {
         self.inner
             .member_of
@@ -934,7 +929,6 @@ impl AccessTokenInner {
         }
     }
 
-
     pub fn update_size(mut self) -> Self {
         let size = std::mem::size_of::<AccessTokenInner>()
             + std::mem::size_of_val::<[u32]>(&self.member_of)
@@ -1127,14 +1121,10 @@ fn hash_account(account: &Account) -> u64 {
             }
         }
         Account::Group(GroupAccount {
-            roles,
-            permissions,
-            ..
+            roles, permissions, ..
         })
         | Account::Resource(ResourceAccount {
-            roles,
-            permissions,
-            ..
+            roles, permissions, ..
         }) => {
             match roles {
                 Roles::Default => {}

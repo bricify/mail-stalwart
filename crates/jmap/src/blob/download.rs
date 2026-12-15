@@ -435,8 +435,6 @@ fn slice_http_parts(
     (prefix, body.slice(body_start..body_end))
 }
 
-
-
 async fn is_queued_blob_visible(
     _server: &Server,
     _access_token: &AccessToken,

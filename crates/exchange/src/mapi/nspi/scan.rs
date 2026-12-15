@@ -194,7 +194,6 @@ async fn query(
     access_token: &AccessToken,
     query: RegistryQuery,
 ) -> trc::Result<RoaringBitmap> {
-    
     let _ = access_token;
     server
         .registry()
@@ -261,7 +260,7 @@ async fn load_list(
     else {
         return Ok(None);
     };
-    
+
     let tenant_id = None;
     let addresses = once(EmailAddress {
         local_part: list.name.into(),

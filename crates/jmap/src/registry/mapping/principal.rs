@@ -33,7 +33,6 @@ use types::{
 };
 use utils::map::bitmap::Bitmap;
 
-
 #[derive(Clone, Copy)]
 pub enum AccountUpdate<'x> {
     Update(&'x Account),
@@ -46,7 +45,6 @@ pub async fn validate_account(
     mut account: &mut Account,
     old_account: AccountUpdate<'_>,
 ) -> ValidationResult {
-
     let is_external_directory = if let Account::User(account) = account {
         server
             .domain_by_id(account.domain_id.document_id())
@@ -391,14 +389,11 @@ pub(crate) async fn validate_role(
     }
 }
 
-
 pub async fn schedule_account_destruction(
     server: &Server,
     account_id: Id,
     account: &Account,
 ) -> trc::Result<()> {
-
-    
     let status = TaskStatus::now();
 
     let (account_domain_id, account_name, account_type, member_group_ids) = match account {

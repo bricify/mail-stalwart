@@ -160,8 +160,6 @@ pub(crate) async fn build_contact_document(
     }
 }
 
-
-
 pub(crate) async fn build_tracing_span_document(
     _: &Server,
     _: u64,

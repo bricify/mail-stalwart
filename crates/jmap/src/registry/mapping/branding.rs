@@ -17,14 +17,12 @@ pub(crate) struct BrandTarget {
     pub parent: Option<Property>,
 }
 
-
 pub(crate) async fn validate_brand(
     server: &Server,
     target: BrandTarget,
     brand: &Brand,
     old: Option<&Brand>,
 ) -> trc::Result<Result<(), SetError<Property>>> {
-    
     let _ = server;
 
     if old.is_none_or(|old| old.links != brand.links)

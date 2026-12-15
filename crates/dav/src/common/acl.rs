@@ -472,7 +472,6 @@ impl DavAclHandler for Server {
                     ))
                 })?;
 
-
             grants.push(AclGrant {
                 account_id: principal_id,
                 grants: acls,

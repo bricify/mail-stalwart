@@ -10,7 +10,6 @@ use crate::{Level, event::enums::*};
 use std::borrow::Cow;
 
 impl EventType {
-    
     pub fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -6261,7 +6260,6 @@ impl EventType {
 }
 
 impl MetricType {
-    
     pub fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
@@ -9582,7 +9580,6 @@ impl MetricType {
 }
 
 impl Key {
-    
     pub fn parse(value: &str) -> Option<Self> {
         hashify::map! {
             value.as_bytes(),
