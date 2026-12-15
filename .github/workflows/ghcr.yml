@@ -41,7 +41,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: bricify/mail-stalwart-webui
-          ref: ${{ inputs.webui_ref || '263056736ec1cc21963a0d13d548b1e8ebf2369d' }}
+          ref: ${{ inputs.webui_ref || 'eef0a70dabe2de030501d0743a21d84065f32f64' }}
           path: .bricify-webui
 
       - name: Audit community WebUI source
@@ -145,10 +145,7 @@ jobs:
         env:
           REVISION: ${{ github.sha }}
         run: |
-          mkdir -p .bricify-licenses
-          cp LICENSES/AGPL-3.0-only.txt LICENSES/Apache-2.0.txt LICENSES/MIT.txt LICENSES/Unlicense.txt .bricify-licenses/
-          cp COMMUNITY.md .bricify-licenses/NOTICE.md
-          printf 'Corresponding source: https://github.com/bricify/mail-stalwart/tree/%s\n' "$REVISION" > .bricify-licenses/SOURCE.txt
+          python3 tools/prepare_distribution_licenses.py --revision "$REVISION" --output .bricify-licenses
 
       - name: Build from source
         uses: docker/build-push-action@v6
@@ -181,7 +178,8 @@ jobs:
         run: |
           docker run --rm "$IMAGE" --version
           docker run --rm "$IMAGE" --help
-          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip && test -s /usr/share/licenses/stalwart/AGPL-3.0-only.txt && test -s /usr/share/licenses/stalwart/SOURCE.txt && test -d /usr/share/licenses/stalwart/dependencies'
+          docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'test -s /opt/stalwart/webui.zip && test -s /usr/share/licenses/stalwart/AGPL-3.0-only.txt && test -s /usr/share/licenses/stalwart/SOURCE.txt && test -d /usr/share/licenses/stalwart/dependencies && test -s /usr/share/licenses/stalwart/THIRD_PARTY_NOTICES.txt'
+          docker run --rm --entrypoint /bin/cat "$IMAGE" /usr/share/licenses/stalwart/workspace/crates/fdb/NOTICE | cmp - crates/fdb/NOTICE
           test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = stalwart
 
       - name: Build read-only community store checker
