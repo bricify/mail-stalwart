@@ -1,0 +1,414 @@
+/*
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ */
+
+use crate::{
+    core::{AccountCaches, MailboxId, Session, SessionData},
+    op::ImapContext,
+};
+use common::{network::SessionStream, storage::index::ObjectIndexBuilder};
+use compact_str::format_compact;
+use email::{cache::MessageCacheFetch, mailbox::role::RoleChange};
+use imap_proto::{
+    Command, ResponseCode, StatusResponse,
+    protocol::{create::Arguments, list::Attribute},
+    receiver::Request,
+};
+use registry::schema::enums::{Permission, StorageQuota};
+use std::time::Instant;
+use store::write::BatchBuilder;
+use tokio::sync::OwnedSemaphorePermit;
+use trc::AddContext;
+use types::{acl::Acl, collection::Collection, special_use::SpecialUse};
+
+impl<T: SessionStream> Session<T> {
+    pub async fn handle_create(
+        &mut self,
+        requests: Vec<Request<Command>>,
+        _permit: Option<OwnedSemaphorePermit>,
+    ) -> trc::Result<()> {
+        // Validate access
+        self.assert_has_permission(Permission::ImapCreate)?;
+
+        let data = self.state.session_data();
+        let is_utf8 = self.is_utf8;
+        let is_objectid = self.is_objectid;
+
+        for request in requests {
+            match request.parse_create(is_utf8) {
+                Ok(argument) => match data.create_folder(argument, is_objectid).await {
+                    Ok(response) => {
+                        data.write_bytes(response.into_bytes()).await?;
+                    }
+                    Err(error) => {
+                        data.write_error(error).await?;
+                    }
+                },
+                Err(err) => data.write_error(err).await?,
+            }
+        }
+
+        Ok(())
+    }
+}
+
+impl<T: SessionStream> SessionData<T> {
+    pub async fn create_folder(
+        &self,
+        arguments: Arguments,
+        is_objectid: bool,
+    ) -> trc::Result<StatusResponse> {
+        let op_start = Instant::now();
+
+        // Refresh mailboxes
+        self.expire_folders_of(&arguments.mailbox_name);
+        match self
+            .commit_folder(&arguments, is_objectid, op_start, AccountCaches::default())
+            .await
+        {
+            Err(err) if err.is_assertion_failure() => {
+                let account_id = self
+                    .validate_mailbox_create(&arguments.mailbox_name, arguments.mailbox_role)
+                    .await
+                    .imap_ctx(&arguments.tag, trc::location!())?
+                    .account_id;
+                let cache = self
+                    .server
+                    .get_current_messages(account_id)
+                    .await
+                    .imap_ctx(&arguments.tag, trc::location!())?;
+                self.expire_folders(account_id);
+                self.commit_folder(
+                    &arguments,
+                    is_objectid,
+                    op_start,
+                    AccountCaches::with(account_id, cache),
+                )
+                .await
+            }
+            result => result,
+        }
+    }
+
+    async fn commit_folder(
+        &self,
+        arguments: &Arguments,
+        is_objectid: bool,
+        op_start: Instant,
+        caches: AccountCaches,
+    ) -> trc::Result<StatusResponse> {
+        let mut caches = self
+            .synchronize_mailboxes_using(false, caches)
+            .await
+            .imap_ctx(&arguments.tag, trc::location!())?
+            .caches;
+        let params = self
+            .validate_mailbox_create(&arguments.mailbox_name, arguments.mailbox_role)
+            .await
+            .imap_ctx(&arguments.tag, trc::location!())?;
+        debug_assert!(!params.path.is_empty());
+
+        // Validate quota
+        let account = self
+            .server
+            .account(params.account_id)
+            .await
+            .imap_ctx(&arguments.tag, trc::location!())?;
+        let mailbox_count = caches
+            .fetch(&self.server, params.account_id)
+            .await
+            .imap_ctx(&arguments.tag, trc::location!())?
+            .mailboxes
+            .items
+            .len();
+        if mailbox_count + params.path.len()
+            > self
+                .server
+                .object_quota(account.object_quotas(), StorageQuota::MaxMailboxes)
+                as usize
+        {
+            return Err(trc::ImapEvent::Error
+                .into_err()
+                .details(concat!(
+                    "There are too many mailboxes, ",
+                    "please delete some before adding a new one."
+                ))
+                .code(ResponseCode::OverQuota)
+                .id(arguments.tag.clone()));
+        }
+
+        // Build batch
+        let parent_id = params.parent_mailbox_id.map(|id| id + 1).unwrap_or(0);
+        let mut batch = BatchBuilder::new();
+        let slots = batch.reserve_document_ids(
+            params.account_id,
+            Collection::Mailbox,
+            params.path.len() as u32,
+        );
+        let mut parent_slot = None;
+
+        for ((pos, &path_item), slot) in params.path.iter().enumerate().zip(slots.iter()) {
+            let mut mailbox = email::mailbox::Mailbox::new(path_item);
+            if parent_slot.is_none() {
+                mailbox.parent_id = parent_id;
+            }
+
+            if pos == params.path.len() - 1
+                && let Some(mailbox_role) = arguments.mailbox_role.map(attr_to_role)
+            {
+                mailbox.set_role(mailbox_role);
+            }
+            let builder = ObjectIndexBuilder::<(), _>::new().with_changes(mailbox);
+            batch
+                .with_account_id(params.account_id)
+                .with_collection(Collection::Mailbox)
+                .create_document(slot)
+                .custom(builder.with_pending_id_opt(parent_slot))
+                .imap_ctx(&arguments.tag, trc::location!())?
+                .commit_point();
+            parent_slot = Some(slot);
+        }
+
+        let assigned_ids = self
+            .server
+            .commit_batch(batch)
+            .await
+            .imap_ctx(&arguments.tag, trc::location!())?;
+        self.expire_folders(params.account_id);
+        let create_ids = assigned_ids.slots(slots).collect::<Vec<_>>();
+        let last_mailbox_id = create_ids.last().copied().unwrap_or_default();
+
+        trc::event!(
+            Imap(trc::ImapEvent::CreateMailbox),
+            SpanId = self.session_id,
+            MailboxName = arguments.mailbox_name.clone(),
+            AccountId = params.account_id,
+            MailboxId = create_ids
+                .iter()
+                .map(|&id| trc::Value::from(id))
+                .collect::<Vec<_>>(),
+            Elapsed = op_start.elapsed()
+        );
+
+        // Build response
+        let response = StatusResponse::ok("Mailbox created.").with_tag(arguments.tag.clone());
+        Ok(if is_objectid {
+            response.with_code(ResponseCode::ObjectId(self.mailbox_object_id(
+                MailboxId {
+                    account_id: params.account_id,
+                    mailbox_id: last_mailbox_id,
+                },
+                arguments.mailbox_name.trim_end_matches('/'),
+            )))
+        } else {
+            response
+        })
+    }
+
+    pub async fn validate_mailbox_create<'x>(
+        &self,
+        mailbox_name: &'x str,
+        mailbox_role: Option<Attribute>,
+    ) -> trc::Result<CreateParams<'x>> {
+        // Remove leading and trailing separators
+        let mut name = mailbox_name.trim();
+        if let Some(suffix) = name.strip_prefix('/') {
+            name = suffix.trim();
+        };
+        if let Some(prefix) = name.strip_suffix('/') {
+            name = prefix.trim();
+        }
+        if name.is_empty() {
+            return Err(trc::ImapEvent::Error
+                .into_err()
+                .details(format_compact!("Invalid folder name '{mailbox_name}'.",)));
+        }
+
+        // Build path
+        let mut path = Vec::new();
+        for path_item in name.split('/') {
+            let path_item = path_item.trim();
+            if path_item.is_empty() {
+                return Err(trc::ImapEvent::Error
+                    .into_err()
+                    .details("Invalid empty path item."));
+            } else if let Err(err) = self.server.core.email.validate_mailbox_name(path_item) {
+                return Err(trc::ImapEvent::Error.into_err().details(err.description()));
+            }
+            path.push(path_item);
+        }
+
+        if path.len() > self.server.core.email.mailbox_max_depth {
+            return Err(trc::ImapEvent::Error
+                .into_err()
+                .details("Mailbox path is too deep."));
+        }
+
+        // Validate special folders
+        let mut parent_mailbox_id = None;
+        let mut parent_mailbox_name = None;
+        let (account_id, path) = {
+            let mailboxes = self.mailboxes.lock();
+            let (account, full_path, prefix) =
+                if path.first() == Some(&self.server.core.email.shared_folder.as_str()) {
+                    // Shared Folders/<username>/<folder>
+                    if path.len() < 3 {
+                        return Err(trc::ImapEvent::Error
+                            .into_err()
+                            .details("Mailboxes under root shared folders are not allowed.")
+                            .code(ResponseCode::Cannot));
+                    }
+
+                    // Build path
+                    let root = &mut path[2];
+                    if root.eq_ignore_ascii_case("INBOX") {
+                        *root = "INBOX";
+                    }
+                    let full_path = path.join("/");
+                    let prefix = Some(format!("{}/{}", path[0], path[1]));
+
+                    // Locate account
+                    if let Some(account) = mailboxes
+                        .iter()
+                        .skip(1)
+                        .find(|account| account.prefix == prefix)
+                    {
+                        (account, full_path, prefix)
+                    } else {
+                        #[allow(clippy::unnecessary_literal_unwrap)]
+                        return Err(trc::ImapEvent::Error.into_err().details(format_compact!(
+                            "Shared account '{}' not found.",
+                            prefix.unwrap_or_default()
+                        )));
+                    }
+                } else if let Some(account) = mailboxes.first() {
+                    let root = &mut path[0];
+                    if root.eq_ignore_ascii_case("INBOX") {
+                        *root = "INBOX";
+                    }
+
+                    (account, path.join("/"), None)
+                } else {
+                    return Err(trc::ImapEvent::Error
+                        .into_err()
+                        .details("Internal server error.")
+                        .caused_by(trc::location!())
+                        .code(ResponseCode::ContactAdmin));
+                };
+
+            // Locate parent mailbox
+            if account.id_by_name(&full_path).is_some() {
+                return Err(trc::ImapEvent::Error
+                    .into_err()
+                    .details(format_compact!("Mailbox '{}' already exists.", full_path))
+                    .code(ResponseCode::AlreadyExists));
+            }
+
+            (
+                account.account_id,
+                if path.len() > 1 {
+                    let mut create_path = Vec::with_capacity(path.len());
+                    while !path.is_empty() {
+                        let mailbox_name: String = path.join("/");
+                        if let Some(mailbox_id) = account.id_by_name(&mailbox_name) {
+                            parent_mailbox_id = mailbox_id.into();
+                            parent_mailbox_name = mailbox_name.into();
+                            break;
+                        } else if prefix
+                            .as_ref()
+                            .is_some_and(|prefix| prefix == &mailbox_name)
+                        {
+                            break;
+                        } else {
+                            create_path.push(path.pop().unwrap());
+                        }
+                    }
+                    create_path.reverse();
+                    create_path
+                } else {
+                    path
+                },
+            )
+        };
+
+        // Validate ACLs
+        if let Some(parent_mailbox_id) = parent_mailbox_id {
+            if !self
+                .check_mailbox_acl(None, account_id, parent_mailbox_id, Acl::CreateChild)
+                .await?
+            {
+                return Err(trc::ImapEvent::Error
+                    .into_err()
+                    .details("You are not allowed to create sub mailboxes under this mailbox.")
+                    .code(ResponseCode::NoPerm));
+            }
+        } else if self.account_id != account_id
+            && !self
+                .refresh_access_token()
+                .await
+                .caused_by(trc::location!())?
+                .is_member(account_id)
+        {
+            return Err(trc::ImapEvent::Error
+                .into_err()
+                .details("You are not allowed to create root folders under shared folders.")
+                .code(ResponseCode::Cannot));
+        }
+
+        Ok(CreateParams {
+            account_id,
+            path,
+            parent_mailbox_id,
+            parent_mailbox_name,
+            special_use: if let Some(mailbox_role) = mailbox_role {
+                RoleChange::Create {
+                    role: attr_to_role(mailbox_role),
+                }
+                .validate(
+                    self.server
+                        .get_cached_messages(account_id)
+                        .await
+                        .caused_by(trc::location!())?
+                        .as_ref(),
+                )
+                .map_err(|err| {
+                    trc::ImapEvent::Error
+                        .into_err()
+                        .details(err.to_string())
+                        .code(ResponseCode::UseAttr)
+                })?;
+                Some(mailbox_role)
+            } else {
+                None
+            },
+            is_rename: false,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct CreateParams<'x> {
+    pub account_id: u32,
+    pub path: Vec<&'x str>,
+    pub parent_mailbox_id: Option<u32>,
+    pub parent_mailbox_name: Option<String>,
+    pub special_use: Option<Attribute>,
+    pub is_rename: bool,
+}
+
+pub(crate) fn attr_to_role(attr: Attribute) -> SpecialUse {
+    match attr {
+        Attribute::Archive => SpecialUse::Archive,
+        Attribute::Drafts => SpecialUse::Drafts,
+        Attribute::Junk => SpecialUse::Junk,
+        Attribute::Sent => SpecialUse::Sent,
+        Attribute::Trash => SpecialUse::Trash,
+        Attribute::Important => SpecialUse::Important,
+        Attribute::Memos => SpecialUse::Memos,
+        Attribute::Scheduled => SpecialUse::Scheduled,
+        Attribute::Snoozed => SpecialUse::Snoozed,
+        _ => SpecialUse::None,
+    }
+}

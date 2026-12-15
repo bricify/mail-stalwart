@@ -1,0 +1,42 @@
+/*
+ * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ */
+
+use crate::{Store, registry::bootstrap::Bootstrap};
+use registry::schema::structs::DataStore;
+
+#[allow(unreachable_patterns)]
+impl Store {
+    pub fn report_cluster(&self, bp: &mut Bootstrap) {
+        #[cfg(feature = "foundation")]
+        if let Store::FoundationDb(store) = self {
+            store.report_opened(bp);
+        }
+        #[cfg(not(feature = "foundation"))]
+        let _ = bp;
+    }
+
+    pub async fn build(config: DataStore) -> Result<Self, String> {
+        #[allow(unreachable_patterns)]
+        match config {
+            #[cfg(feature = "rocks")]
+            DataStore::RocksDb(store) => crate::backend::rocksdb::RocksDbStore::open(store).await,
+            #[cfg(feature = "foundation")]
+            DataStore::FoundationDb(store) => {
+                crate::backend::foundationdb::FdbStore::open(store).await
+            }
+            #[cfg(feature = "postgres")]
+            DataStore::PostgreSql(store) => {
+                crate::backend::postgres::PostgresStore::open(store).await
+            }
+            #[cfg(feature = "mysql")]
+            DataStore::MySql(store) => crate::backend::mysql::MysqlStore::open(store).await,
+            #[cfg(feature = "sqlite")]
+            DataStore::Sqlite(store) => crate::backend::sqlite::SqliteStore::open(store),
+            _ => Err("Binary was not compiled with the selected data store backend".to_string()),
+        }
+    }
+
+}

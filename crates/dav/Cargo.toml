@@ -1,0 +1,32 @@
+[package]
+name = "dav"
+version = "1.2.4"
+edition = "2024"
+
+[dependencies]
+dav-proto = { path =  "../dav-proto" }
+common = { path = "../common" }
+store = { path = "../store" }
+utils = { path = "../utils" }
+groupware = { path = "../groupware" }
+nlp = { path = "../nlp" }
+directory = { path = "../directory" }
+registry = { path = "../registry" }
+http_proto = { path = "../http-proto" }
+types = { path = "../types" }
+trc = { path = "../trc" }
+calcard = { path = "../calcard", features = ["rkyv"] }
+hashify = { version = "0.3" }
+hyper = { version = "1.13.0", features = ["server", "http1", "http2"] }
+percent-encoding = "2.3.2"
+rkyv.workspace = true
+compact_str = "0.10.0"
+tokio = { version = "1.54", features = ["time"] }
+
+[dev-dependencies]
+
+[features]
+dev_mode = []
+
+[lints]
+workspace = true

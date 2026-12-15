@@ -1,0 +1,38 @@
+[package]
+name = "groupware"
+version = "1.2.4"
+edition = "2024"
+
+[dependencies]
+utils = { path = "../utils" }
+store = { path = "../store" }
+common = { path =  "../common" }
+types = { path = "../types" }
+trc = { path = "../trc" }
+nlp = { path = "../nlp" }
+registry = { path = "../registry" }
+calcard = { path = "../calcard", features = ["rkyv"] }
+jmap-tools = { path = "../jmap-tools" }
+hashify = "0.3"
+text-extract = { path = "../text-extract" }
+tokio = { version = "1.54", features = ["net", "macros", "sync", "time"] }
+rkyv.workspace = true
+percent-encoding = "2.3.2"
+compact_str = "0.10.0"
+ahash = { version = "0.8" }
+indexmap = "2.14.2"
+jiff = "1.0.3"
+icu_locale_core = "2"
+icu_provider = { version = "2", features = ["sync"] }
+icu_plurals = "2"
+serde = { version = "1.0", features = ["derive"]}
+serde_json = "1.0"
+icu_datetime = "~2.4"
+icu_calendar = "~2.4"
+
+[features]
+
+[dev-dependencies]
+
+[lints]
+workspace = true
